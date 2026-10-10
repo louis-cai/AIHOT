@@ -127,7 +127,7 @@ export function readable(html: string, url: string, utcOffset?: string): Extract
 export async function extractFromUrl(url: string, subject: string, utcOffset?: string): Promise<ExtractedBody | null> {
   if (isVideoPageUrl(url)) return null;
   try {
-    const res = await guardedFetch(url, { timeoutMs: 20_000, maxBytes: 6 * 1024 * 1024 });
+    const res = await guardedFetch(url, { timeoutMs: 60_000, maxBytes: 6 * 1024 * 1024 });
     if (isVideoPageUrl(res.url)) return null;
     const type = res.headers.get("content-type") ?? "";
     if (res.status === 200 && /html/.test(type)) {
@@ -144,7 +144,7 @@ export async function extractFromUrl(url: string, subject: string, utcOffset?: s
     if (text.length < MIN_BODY_CHARS) return null;
     return { html, text, images: [], via: "jina" };
   } catch (error) {
-    if (error instanceof BudgetExceededError) return null;
+    if (error instanceof BudgetExceededError || (error instanceof Error && error.message.includes("JINA_API_KEY"))) return null;
     throw error;
   }
 }

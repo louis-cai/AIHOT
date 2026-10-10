@@ -33,12 +33,17 @@ export const PLAIN_TERMS: readonly string[] = ["ai", "api", "llm", "gpu", "agi",
  * 内容理解一步给每篇资料判的“内容类型”（写在 prompts/content-understanding.md 里，改了类型要同步改那份提示词）。
  * 评分提示词（prompts/selection-score.md）按类型给五个维度不同的权重。
  */
-export const ITEM_TYPES = ["model_release", "product_launch", "tool_or_prompt", "research_paper", "industry_event", "opinion_analysis", "tutorial_explainer"] as const;
+export const ITEM_TYPES = [
+  "model_release", "product_launch", "tool_or_prompt", "tool_or_opensource", "research_paper",
+  "industry_event", "opinion_analysis", "tutorial_explainer", "monetization_case", "growth_strategy",
+  "infra_and_policy", "market_opportunity",
+] as const;
 
 // ── 标签词表 ────────────────────────────────────────────────────────────────────────────
 
 /** 每篇资料的第一个标签必须是这些“分类标签”之一。 */
 export const CATEGORY_TAGS = [
+  "新出海产品", "开源神器", "变现实录", "获客增长", "出海基建", "痛点需求", "实操指南",
   "产品更新", "模型发布", "论文/研究", "开源/仓库", "教程/实践", "现象/趋势", "大佬观点", "评测/基准", "安全/对齐", "行业动态", "政策/监管",
   "非AI/通用工具", "其他",
 ] as const;

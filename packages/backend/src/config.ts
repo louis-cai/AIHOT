@@ -7,6 +7,20 @@ import { DEPLOYMENT, SITE } from "@aihot/site";
 
 export const REPO_ROOT = path.resolve(import.meta.dirname, "../../..");
 
+// Load root .env if present into process.env
+const rootEnvPath = path.join(REPO_ROOT, ".env");
+if (existsSync(rootEnvPath)) {
+  try {
+    const raw = readFileSync(rootEnvPath, "utf8");
+    const parsed = parseEnv(raw);
+    for (const [k, v] of Object.entries(parsed)) {
+      if (process.env[k] === undefined) {
+        process.env[k] = v;
+      }
+    }
+  } catch (e) {}
+}
+
 const env = process.env;
 
 function str(name: string, fallback?: string): string {
