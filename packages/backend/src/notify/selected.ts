@@ -6,6 +6,7 @@ import { sha256 } from "../lib/ids.ts";
 import { deliverContent } from "./deliver.ts";
 import { selectedContent } from "./selected-content.ts";
 import { sendTelegramPost } from "./telegram.ts";
+import { sendDiscordPost } from "./discord.ts";
 
 const LEASE_MS = 10 * 60_000;
 
@@ -117,7 +118,7 @@ export async function pushSelected(articleId: string, now = new Date()): Promise
             }
           }
 
-          // Passed all 4 guards! Send to Telegram channel
+          // Passed all 4 guards! Send to Telegram channel & Discord Webhook
           const tgRes = await sendTelegramPost({
             chatId: TG_CHAT,
             titleZh: r.title,
@@ -135,6 +136,17 @@ export async function pushSelected(articleId: string, now = new Date()): Promise
               ON CONFLICT (target_key, dedupe_key) DO NOTHING;
             `;
             console.log(`[Telegram] Pushed selected article ${articleId}: ${r.title} (msg: ${tgRes.messageId})`);
+
+            // Also mirror to Discord webhook
+            sendDiscordPost({
+              titleZh: r.title,
+              summaryZh: r.summary ?? "",
+              reasonZh: r.reason,
+              url: r.url,
+            }).then(dRes => {
+              if (dRes.ok) console.log(`[Discord] Mirrored selected article ${articleId} to Discord community`);
+              else console.error(`[Discord] Error mirroring ${articleId}:`, dRes.error);
+            }).catch(e => console.error(`[Discord] Webhook error:`, e));
           }
         }
       }

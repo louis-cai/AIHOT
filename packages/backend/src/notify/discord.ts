@@ -1,0 +1,68 @@
+import { readFileSync, existsSync } from "node:fs";
+
+let webhookUrl: string | null = null;
+try {
+  if (existsSync("/home/louis/.keys/discord_indie_radar_webhook")) {
+    webhookUrl = readFileSync("/home/louis/.keys/discord_indie_radar_webhook", "utf8").trim();
+  }
+} catch (e) {}
+
+export interface DiscordPostOptions {
+  titleZh: string;
+  summaryZh: string;
+  reasonZh?: string | null;
+  url?: string | null;
+}
+
+export async function sendDiscordPost(opts: DiscordPostOptions): Promise<{ ok: boolean; status?: number; error?: string }> {
+  if (!webhookUrl) {
+    return { ok: false, error: "Missing Discord Webhook URL in ~/.keys/discord_indie_radar_webhook" };
+  }
+
+  const fields = [];
+  if (opts.reasonZh) {
+    fields.push({
+      name: "💡 速评",
+      value: opts.reasonZh,
+      inline: false
+    });
+  }
+
+  const payload = {
+    username: "Indie Radar",
+    avatar_url: "https://radar.everythingisok.top/icon-192.png",
+    embeds: [
+      {
+        title: `🚀 ${opts.titleZh}`,
+        url: opts.url || "https://radar.everythingisok.top",
+        description: opts.summaryZh,
+        fields,
+        color: 6514929, // Electric Indigo #6366f1
+        footer: {
+          text: "Indie Radar · 出海与独立开发情报站",
+          icon_url: "https://radar.everythingisok.top/icon.png"
+        },
+        timestamp: new Date().toISOString()
+      }
+    ]
+  };
+
+  try {
+    const res = await fetch(webhookUrl, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) IndieRadar/1.0"
+      },
+      body: JSON.stringify(payload)
+    });
+
+    if (res.status === 204 || res.status === 200) {
+      return { ok: true, status: res.status };
+    }
+    const txt = await res.text();
+    return { ok: false, status: res.status, error: txt };
+  } catch (e: any) {
+    return { ok: false, error: e.message };
+  }
+}
