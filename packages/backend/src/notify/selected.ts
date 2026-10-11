@@ -17,6 +17,20 @@ function normalizedTitle(t: string) {
   return t.toLowerCase().replace(/[\s\p{P}\p{S}]+/gu, "");
 }
 
+/** Night silence in Asia/Shanghai (UTC+8): 23:00 to 08:30 */
+export function getNightSilenceDelay(now: Date): Date | null {
+  const beijingTime = new Date(now.getTime() + 8 * 3600_000);
+  const hour = beijingTime.getUTCHours();
+  const minute = beijingTime.getUTCMinutes();
+  if (hour >= 23 || hour < 8 || (hour === 8 && minute < 30)) {
+    const targetBeijing = new Date(beijingTime);
+    if (hour >= 23) targetBeijing.setUTCDate(targetBeijing.getUTCDate() + 1);
+    targetBeijing.setUTCHours(8, 30, 0, 0);
+    return new Date(targetBeijing.getTime() - 8 * 3600_000);
+  }
+  return null;
+}
+
 export async function pushSelected(articleId: string, now = new Date()): Promise<PushOutcome> {
   const content = await selectedContent(articleId, now);
   if (content.status !== "ready") return content;
@@ -39,60 +53,90 @@ export async function pushSelected(articleId: string, now = new Date()): Promise
     : [];
   const targets = await deliverContent({ subjectKind: "selected", subjectId: articleId, dedupeKey, contentAt: r.discovered_at, card: content.card, siblings });
 
-  // Telegram push to @IndieRadarPro — digest window: the top item is pushed when selected, others batched hourly.
-  const tgDedupe = `tg:${dedupeKey}`;
+  // Telegram push to @IndieRadarPro (Industry Benchmark Guards)
+  // 1. Min score: >= 68 for Telegram (highest signal only, website keeps >= 60)
+  // 2. Night silence: 23:00 - 08:30 (Asia/Shanghai)
+  // 3. Cooldown: at least 150 minutes (2.5 hours) between Telegram messages
+  // 4. Daily cap: at most 4 messages per 24 hours
   const TG_CHAT = "@IndieRadarPro";
-  const TG_MAX_PER_HOUR = 3;
+  const TG_MIN_SCORE = 68;
+  const TG_COOLDOWN_MS = 150 * 60_000;
+  const TG_DAILY_MAX = 4;
+  const tgDedupe = `tg:${dedupeKey}`;
+
   try {
     const [existingTg] = await sql`SELECT 1 FROM deliveries WHERE dedupe_key = ${tgDedupe}`;
     if (!existingTg) {
-      const hourAgo = new Date(now.getTime() - 3600_000);
-      const [{ recent_count }] = await sql<{ recent_count: number }[]>`
-        SELECT count(*)::int AS recent_count FROM deliveries
-        WHERE target_key = 'telegram-content' AND status = 'sent' AND sent_at > ${hourAgo}`;
-
-      // Allow an immediate first post of the hour, then enforce the cap (3/hour) with a delay.
-      if (recent_count >= TG_MAX_PER_HOUR) {
-        const [oldestPending] = await sql<{ oldest: string | null }[]>`
-          SELECT min(sent_at)::text AS oldest FROM deliveries
-          WHERE target_key = 'telegram-content' AND status = 'sent' AND sent_at > ${hourAgo}`;
-        const waitMs = oldestPending?.oldest
-          ? Math.max(120_000, new Date(oldestPending.oldest).getTime() + 3600_000 - now.getTime())
-          : 600_000;
-        console.log(`[Telegram] Rate cap reached (${recent_count}/${TG_MAX_PER_HOUR} in last hour); delaying ${articleId} by ${Math.round(waitMs / 60000)} min`);
-        // Record as pending so we can track it, without sending.
+      // 1. Check score gate
+      if (r.score !== null && Number(r.score) < TG_MIN_SCORE) {
+        console.log(`[Telegram] Skipped ${articleId}: score (${r.score}) < min Telegram threshold (${TG_MIN_SCORE})`);
         await sql`
           INSERT INTO notify_targets (key, purpose, kind, enabled, note)
           VALUES ('telegram-content', 'content', 'log', true, 'Telegram @IndieRadarPro')
-          ON CONFLICT (key) DO UPDATE SET enabled = true
-        `;
-        await sql`
+          ON CONFLICT (key) DO UPDATE SET enabled = true;
           INSERT INTO deliveries (target_key, subject_kind, subject_id, dedupe_key, status)
-          VALUES ('telegram-content', 'selected', ${articleId}, ${tgDedupe}, 'pending')
-          ON CONFLICT (target_key, dedupe_key) DO NOTHING
+          VALUES ('telegram-content', 'selected', ${articleId}, ${tgDedupe}, 'skipped')
+          ON CONFLICT (target_key, dedupe_key) DO NOTHING;
         `;
-        return { status: "retry", after: new Date(now.getTime() + waitMs), reason: "telegram hourly cap" };
-      }
+      } else {
+        // 2. Check night silence (23:00 - 08:30 Asia/Shanghai)
+        const nightDelay = getNightSilenceDelay(now);
+        if (nightDelay) {
+          console.log(`[Telegram] Night silence active (23:00-08:30); delaying ${articleId} to ${nightDelay.toISOString()}`);
+          return { status: "retry", after: nightDelay, reason: "telegram night silence" };
+        }
 
-      const tgRes = await sendTelegramPost({
-        chatId: TG_CHAT,
-        titleZh: r.title,
-        summaryZh: r.summary ?? "",
-        reasonZh: r.reason,
-        url: r.url,
-      });
-      if (tgRes.ok) {
-        await sql`
-          INSERT INTO notify_targets (key, purpose, kind, enabled, note)
-          VALUES ('telegram-content', 'content', 'log', true, 'Telegram @IndieRadarPro')
-          ON CONFLICT (key) DO UPDATE SET enabled = true
-        `;
-        await sql`
-          INSERT INTO deliveries (target_key, subject_kind, subject_id, dedupe_key, status, sent_at)
-          VALUES ('telegram-content', 'selected', ${articleId}, ${tgDedupe}, 'sent', now())
-          ON CONFLICT (target_key, dedupe_key) DO NOTHING
-        `;
-        console.log(`[Telegram] Successfully pushed selected article ${articleId}: ${r.title} (msg: ${tgRes.messageId})`);
+        // 3. Check daily cap (max 4 per 24h)
+        const [{ count_24h }] = await sql<{ count_24h: number }[]>`
+          SELECT count(*)::int AS count_24h FROM deliveries
+          WHERE target_key = 'telegram-content' AND status = 'sent' AND sent_at > now() - interval '24 hours'`;
+        if (count_24h >= TG_DAILY_MAX) {
+          console.log(`[Telegram] Daily cap reached (${count_24h}/${TG_DAILY_MAX}); skipping ${articleId}`);
+          await sql`
+            INSERT INTO notify_targets (key, purpose, kind, enabled, note)
+            VALUES ('telegram-content', 'content', 'log', true, 'Telegram @IndieRadarPro')
+            ON CONFLICT (key) DO UPDATE SET enabled = true;
+            INSERT INTO deliveries (target_key, subject_kind, subject_id, dedupe_key, status)
+            VALUES ('telegram-content', 'selected', ${articleId}, ${tgDedupe}, 'skipped')
+            ON CONFLICT (target_key, dedupe_key) DO NOTHING;
+          `;
+        } else {
+          // 4. Check cooldown between posts (min 150 minutes = 2.5 hours)
+          const [lastDelivery] = await sql<{ last_sent: string | null }[]>`
+            SELECT max(sent_at)::text AS last_sent FROM deliveries
+            WHERE target_key = 'telegram-content' AND status = 'sent'`;
+          if (lastDelivery?.last_sent) {
+            const lastSentDate = new Date(lastDelivery.last_sent);
+            const elapsedMs = now.getTime() - lastSentDate.getTime();
+            if (elapsedMs < TG_COOLDOWN_MS) {
+              const nextSlot = new Date(lastSentDate.getTime() + TG_COOLDOWN_MS);
+              const finalSlot = getNightSilenceDelay(nextSlot) || nextSlot;
+              const waitMin = Math.round((finalSlot.getTime() - now.getTime()) / 60000);
+              console.log(`[Telegram] 2.5h cooldown active; delaying ${articleId} by ${waitMin} min until ${finalSlot.toISOString()}`);
+              return { status: "retry", after: finalSlot, reason: "telegram 2.5h cooldown" };
+            }
+          }
+
+          // Passed all 4 guards! Send to Telegram channel
+          const tgRes = await sendTelegramPost({
+            chatId: TG_CHAT,
+            titleZh: r.title,
+            summaryZh: r.summary ?? "",
+            reasonZh: r.reason,
+            url: r.url,
+          });
+          if (tgRes.ok) {
+            await sql`
+              INSERT INTO notify_targets (key, purpose, kind, enabled, note)
+              VALUES ('telegram-content', 'content', 'log', true, 'Telegram @IndieRadarPro')
+              ON CONFLICT (key) DO UPDATE SET enabled = true;
+              INSERT INTO deliveries (target_key, subject_kind, subject_id, dedupe_key, status, sent_at)
+              VALUES ('telegram-content', 'selected', ${articleId}, ${tgDedupe}, 'sent', now())
+              ON CONFLICT (target_key, dedupe_key) DO NOTHING;
+            `;
+            console.log(`[Telegram] Pushed selected article ${articleId}: ${r.title} (msg: ${tgRes.messageId})`);
+          }
+        }
       }
     }
   } catch (tgErr) {

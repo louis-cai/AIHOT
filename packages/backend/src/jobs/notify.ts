@@ -5,7 +5,7 @@ import { prepareArticleMedia, warmShareImage } from "../media/prepare.ts";
 import { convertAnimated } from "../media/images.ts";
 import { enqueue, QUEUES, work } from "./queue.ts";
 
-const MAX_RETRIES = 6;
+const MAX_RETRIES = 24;
 
 export async function registerNotifyJobs(boss: PgBoss) {
   await work(boss, QUEUES.notifySelected, { localConcurrency: 1, pollingIntervalSeconds: 5 }, async ({ articleId, attempt = 0 }) => {
