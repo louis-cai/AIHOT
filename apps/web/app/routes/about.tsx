@@ -154,15 +154,11 @@ function Maker({ maker, contact }: { maker: NonNullable<typeof ABOUT.maker>; con
             <p key={line}>{line}</p>
           ))}
           <p className="text-ink-3">
-            它一直在改，改了什么都写在
-            <Link viewTransition to="/changelog" className="text-accent hover:underline">
-              更新日志
-            </Link>
-            里；有想法、遇到问题，去
+            有想法、遇到问题或想要自荐项目，随时去
             <Link viewTransition to="/feedback" className="text-accent hover:underline">
               反馈页
             </Link>
-            告诉我。
+            告诉我们。
           </p>
         </div>
       </div>
