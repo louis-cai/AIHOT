@@ -5,6 +5,7 @@ import { sql } from "../db.ts";
 import { sha256 } from "../lib/ids.ts";
 import { deliverContent } from "./deliver.ts";
 import { selectedContent } from "./selected-content.ts";
+import { sendTelegramPost } from "./telegram.ts";
 
 const LEASE_MS = 10 * 60_000;
 
@@ -37,5 +38,36 @@ export async function pushSelected(articleId: string, now = new Date()): Promise
     ? (await sql<{ article_id: string }[]>`SELECT article_id FROM fact_articles WHERE fact_id = ${r.fact_id} AND article_id <> ${articleId}`).map((x) => x.article_id)
     : [];
   const targets = await deliverContent({ subjectKind: "selected", subjectId: articleId, dedupeKey, contentAt: r.discovered_at, card: content.card, siblings });
+
+  // Telegram push to @IndieRadarPro
+  const tgDedupe = `tg:${dedupeKey}`;
+  try {
+    const [existingTg] = await sql`SELECT 1 FROM deliveries WHERE dedupe_key = ${tgDedupe}`;
+    if (!existingTg) {
+      const tgRes = await sendTelegramPost({
+        chatId: "@IndieRadarPro",
+        titleZh: r.title,
+        summaryZh: r.summary ?? "",
+        reasonZh: r.reason,
+        url: r.url,
+      });
+      if (tgRes.ok) {
+        await sql`
+          INSERT INTO notify_targets (key, purpose, kind, enabled, note)
+          VALUES ('telegram-content', 'content', 'log', true, 'Telegram @IndieRadarPro')
+          ON CONFLICT (key) DO UPDATE SET enabled = true
+        `;
+        await sql`
+          INSERT INTO deliveries (target_key, subject_kind, subject_id, dedupe_key, status, sent_at)
+          VALUES ('telegram-content', 'selected', ${articleId}, ${tgDedupe}, 'sent', now())
+          ON CONFLICT (target_key, dedupe_key) DO NOTHING
+        `;
+        console.log(`[Telegram] Successfully pushed selected article ${articleId}: ${r.title} (msg: ${tgRes.messageId})`);
+      }
+    }
+  } catch (tgErr) {
+    console.error(`[Telegram] Error pushing ${articleId}:`, tgErr);
+  }
+
   return { status: targets.some((t) => t.status === "sent") ? "pushed" : "skipped", targets, reason: targets.length ? undefined : "no new target" };
 }

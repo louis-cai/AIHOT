@@ -6,8 +6,8 @@ import { CATEGORY_LABELS, type CategoryKey } from "@aihot/contracts/taxonomy";
 import { ITEM_COPY, SITE } from "@aihot/site";
 
 const MAX_AGE_MS = 12 * 3600_000;
-/** Content groups get first-party (T1) and near-first-party (T1_5) sources only. */
-const PUSH_TIERS = ["T1", "T1_5"];
+/** Content groups get first-party (T1), near-first-party (T1_5) and selected community (T2) sources. */
+const PUSH_TIERS = ["T1", "T1_5", "T2"];
 
 interface Row {
   article_id: string;
