@@ -11,23 +11,21 @@
  * feedLabel 是分类 RSS 标题里的名字（不写就用 label）。公开接口、RSS 和 MCP 里要把一类并进另一类发布，写在站点设置里（site/site.ts 的 PUBLIC_CATEGORIES）。
  */
 export const CATEGORIES = [
-  { key: "ai-models", label: "模型", feedLabel: "AI 模型", section: "模型发布/更新", guide: "模型本身的发布、版本、权重开放、能力或价格变化，以及既有榜单上的模型成绩。公布一次跑分不是发布新基准，也不是教程。" },
-  { key: "ai-products", label: "产品", feedLabel: "AI 产品", section: "产品发布/更新", guide: "可使用的 AI 产品、功能、应用、工具、API、平台和工程组件的发布更新。模型厂商发布的推理框架、算子库、硬件适配组件仍是产品，不能因为厂商名归成模型。" },
-  { key: "industry", label: "行业", feedLabel: "行业动态", section: "行业动态", guide: "已发生的公司经营、融资并购、人事、合作、诉讼、政策、真实安全事故及调查进展。新闻由当事人发帖、带有态度，也不因此变成观点。" },
-  { key: "paper", label: "论文", feedLabel: "论文", section: "论文研究", guide: "以新研究方法、实验设计与发现为核心的论文、技术报告、新基准或研究数据集。系统性红队实验属于研究；既有榜单成绩归模型，真实事故的新闻调查归行业。" },
-  { key: "tip", label: "教程", section: "技巧与观点", guide: "读者可以照着使用的方法、提示词、工具用法、工程实践复盘与技术讲解。重点是可复用的做法；单纯发布工具归产品，只有态度和预测而无做法归观点。", commentary: true },
-  { key: "opinion", label: "观点", section: "技巧与观点", guide: "重点是作者的解释、判断、主张、预测、评论或访谈观点。讨论市场不自动归行业，作者是名人不自动归观点。", commentary: true },
+  { key: "products", label: "新产品", feedLabel: "新产品", section: "新产品/SaaS 上线", guide: "独立开发者、海外团队发布的全新出海软件、SaaS、Web 应用、Chrome 插件与移动端产品。" },
+  { key: "opensource", label: "开源神器", feedLabel: "开源神器", section: "开源项目/工具", guide: "可复用的开源项目、全栈脚手架、CLI 终端工具、自动化脚本与开发者提效工具。" },
+  { key: "cases", label: "变现实录", feedLabel: "变现实录", section: "商业案例/搞钱复盘", guide: "真实的出海变现案例、MRR 增长实录、首笔美金收益复盘、商业模式拆解与定价策略分析。" },
+  { key: "growth", label: "获客增长", feedLabel: "获客增长", section: "增长/冷启动实战", guide: "海外冷启动实战、获客渠道（Reddit/X/SEO/ProductHunt/Threads）真实运营与营销复盘。" },
+  { key: "infra", label: "出海基建", feedLabel: "出海基建", section: "基建/支付/政策", guide: "出海支付（Stripe/Paddle）、网络基建（Cloudflare/Supabase/Vercel）、海外合规与云厂商政策动态。" },
+  { key: "guides", label: "实操指南", feedLabel: "实操指南", section: "实操教程/深度分析", guide: "读者可以照着操作的出海全栈教程、跨境支付配置、海外建站技术选型与工具深度评测。", commentary: true },
 ] as const satisfies ReadonlyArray<{ key: string; label: string; feedLabel?: string; section: string; guide: string; commentary?: true }>;
 
 /**
- * 这个行业最受关注的一类发布（AI 行业是新模型）：日报报头的“N 个新模型”、改分类后修订已出的报告都按它数。
- * category 是类别，tag 是标签，两者都对上才算；unit 接在数字后面。
- * 没有这样一类的行业设成 null，报头就不显示这个数。
+ * 这个行业最受关注的一类发布：日报报头的“N 个新产品”
  */
-export const RELEASE: { category: string; tag: string; unit: string } | null = { category: "ai-models", tag: "模型发布", unit: "个新模型" };
+export const RELEASE: { category: string; tag: string; unit: string } | null = { category: "products", tag: "新出海产品", unit: "个新出海产品" };
 
 /** 周报月报的总述可以直接写、不必在报道里找到出处的行业通用词（小写）。站名会自动算进去。 */
-export const PLAIN_TERMS: readonly string[] = ["ai", "api", "llm", "gpu", "agi", "ceo", "ipo"];
+export const PLAIN_TERMS: readonly string[] = ["saas", "mrr", "arr", "indie", "api", "cli", "stripe", "cloudflare", "seo", "github", "v2ex"];
 
 /**
  * 内容理解一步给每篇资料判的“内容类型”（写在 prompts/content-understanding.md 里，改了类型要同步改那份提示词）。
@@ -50,11 +48,15 @@ export const CATEGORY_TAGS = [
 
 /** 可选的主题标签。 */
 export const TOPIC_TAGS = [
-  "Agent", "编码", "推理", "多模态", "语音", "视频", "图像生成", "RAG", "端侧", "数据/训练", "搜索", "部署/工程", "开源生态", "具身智能", "MCP/工具调用",
+  "SaaS", "出海", "变现", "MRR", "冷启动", "增长", "独立开发", "开源", "自动化", "AI工具",
+  "Chrome插件", "桌面端", "移动端", "SEO", "Stripe", "支付", "Cloudflare", "Supabase", "Vercel", "Next.js", "CLI", "Telegram", "Reddit", "Product Hunt"
 ] as const;
 
 /** 可选的实体标签（公司、机构、平台）。 */
-export const ENTITY_TAGS = ["OpenAI", "Anthropic", "DeepSeek", "DeepMind", "Google", "Meta", "Microsoft", "xAI", "Hugging Face", "GitHub", "arXiv"] as const;
+export const ENTITY_TAGS = [
+  "Product Hunt", "Hacker News", "GitHub", "Stripe", "Cloudflare", "Supabase", "Vercel",
+  "Reddit", "V2EX", "X/Twitter", "Indie Hackers", "OpenAI", "Anthropic", "Google", "DeepSeek"
+] as const;
 
 /** 模型常写的近义词，统一成词表里的写法。 */
 export const TAG_SYNONYMS: Readonly<Record<string, string>> = {
@@ -77,24 +79,22 @@ export const TAG_SYNONYMS: Readonly<Record<string, string>> = {
  * 把事实的主体对到发布方时也认它们。
  */
 export const ENTITIES: Record<string, { name: string; displayTag: string | null; aliases: string[]; otherNames?: string[] }> = {
-  "world-labs": { name: "World Labs", displayTag: null, aliases: ["World Labs"] },
-  "thinking-machines": { name: "Thinking Machines Lab", displayTag: null, aliases: ["Thinking Machines"] },
-  amd: { name: "AMD", displayTag: null, aliases: ["AMD", "Advanced Micro Devices"] },
-  openai: { name: "OpenAI", displayTag: "OpenAI", aliases: ["OpenAI", "ChatGPT", "Sora", "Codex", "GPT"], otherNames: ["OpenAI Developers"] },
-  anthropic: { name: "Anthropic", displayTag: "Anthropic", aliases: ["Anthropic", "Claude"], otherNames: ["Claude Code"] },
-  google: { name: "Google", displayTag: "Google", aliases: ["Google", "DeepMind", "Gemini", "谷歌"], otherNames: ["Google DeepMind", "Google Research", "Google AI", "Google Labs", "Google Cloud"] },
+  "product-hunt": { name: "Product Hunt", displayTag: "Product Hunt", aliases: ["Product Hunt", "ProductHunt", "PH"] },
+  "hacker-news": { name: "Hacker News", displayTag: "Hacker News", aliases: ["Hacker News", "HackerNews", "Show HN", "HN"] },
+  github: { name: "GitHub", displayTag: "GitHub", aliases: ["GitHub", "Github"] },
+  stripe: { name: "Stripe", displayTag: "Stripe", aliases: ["Stripe"] },
+  cloudflare: { name: "Cloudflare", displayTag: "Cloudflare", aliases: ["Cloudflare", "CF"] },
+  supabase: { name: "Supabase", displayTag: "Supabase", aliases: ["Supabase"] },
+  vercel: { name: "Vercel", displayTag: "Vercel", aliases: ["Vercel", "Next.js"] },
+  reddit: { name: "Reddit", displayTag: "Reddit", aliases: ["Reddit"] },
+  v2ex: { name: "V2EX", displayTag: "V2EX", aliases: ["V2EX", "V站"] },
+  sspai: { name: "少数派", displayTag: "少数派", aliases: ["少数派", "SSPAI"] },
+  appinn: { name: "小众软件", displayTag: "小众软件", aliases: ["小众软件", "Appinn"] },
+  "indie-hackers": { name: "Indie Hackers", displayTag: "Indie Hackers", aliases: ["Indie Hackers", "IndieHackers"] },
+  openai: { name: "OpenAI", displayTag: "OpenAI", aliases: ["OpenAI", "ChatGPT", "GPT"] },
+  anthropic: { name: "Anthropic", displayTag: "Anthropic", aliases: ["Anthropic", "Claude"] },
+  google: { name: "Google", displayTag: "Google", aliases: ["Google", "谷歌"] },
   deepseek: { name: "DeepSeek", displayTag: "DeepSeek", aliases: ["DeepSeek", "深度求索"] },
-  qwen: { name: "千问 Qwen", displayTag: null, aliases: ["Qwen", "通义", "阿里"], otherNames: ["通义千问", "千问", "千问APP", "Qwen Team", "通义实验室", "阿里巴巴", "Alibaba", "阿里云", "Alibaba Cloud"] },
-  kimi: { name: "Kimi / 月之暗面", displayTag: null, aliases: ["Kimi", "月之暗面", "Moonshot"], otherNames: ["Moonshot AI"] },
-  minimax: { name: "MiniMax", displayTag: null, aliases: ["MiniMax", "海螺"], otherNames: ["稀宇科技"] },
-  zhipu: { name: "智谱 GLM", displayTag: null, aliases: ["智谱", "GLM", "Z.ai"], otherNames: ["智谱AI", "Zhipu", "Zhipu AI"] },
-  xai: { name: "xAI", displayTag: "xAI", aliases: ["xAI", "Grok"], otherNames: ["SpaceXAI"] },
-  meta: { name: "Meta", displayTag: "Meta", aliases: ["Meta", "Llama"], otherNames: ["Meta AI", "AI at Meta"] },
-  microsoft: { name: "Microsoft", displayTag: "Microsoft", aliases: ["Microsoft", "微软", "Copilot"], otherNames: ["Microsoft Research", "Microsoft AI"] },
-  nvidia: { name: "NVIDIA", displayTag: null, aliases: ["NVIDIA", "英伟达"] },
-  "hugging-face": { name: "Hugging Face", displayTag: "Hugging Face", aliases: ["Hugging Face"], otherNames: ["HuggingFace"] },
-  cursor: { name: "Cursor", displayTag: null, aliases: ["Cursor", "Anysphere"] },
-  openrouter: { name: "OpenRouter", displayTag: null, aliases: ["OpenRouter"] },
 };
 
 /**

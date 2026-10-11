@@ -12,7 +12,7 @@ import { SITE, subjectAfter, withSubject } from "@aihot/site";
  */
 export function siteUrl(): string {
   if (typeof window !== "undefined") return window.location.origin;
-  return (process.env.SITE_URL || SITE.defaultUrl).replace(/\/+$/, "");
+  return (process.env.SITE_URL || SITE.defaultUrl || "https://radar.everythingisok.top").replace(/\/+$/, "");
 }
 
 const HOME_TITLE = SITE.homeTitle;

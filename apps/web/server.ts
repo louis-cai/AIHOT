@@ -1,11 +1,27 @@
 // Production web server: built client assets, the shared redirect table and SSR. Api-owned paths are
 // proxied to the api process, so one port serves the whole site; a reverse proxy in front may also send
 // them to the api directly.
-import { createReadStream } from "node:fs";
+import { createReadStream, existsSync, readFileSync } from "node:fs";
 import { stat } from "node:fs/promises";
 import { createServer } from "node:http";
 import path from "node:path";
+import { parseEnv } from "node:util";
 import { pathToFileURL } from "node:url";
+
+// Load root .env if present
+const rootEnvPath = path.resolve(import.meta.dirname, "../../.env");
+if (existsSync(rootEnvPath)) {
+  try {
+    const raw = readFileSync(rootEnvPath, "utf8");
+    const parsed = parseEnv(raw);
+    for (const [k, v] of Object.entries(parsed)) {
+      if (process.env[k] === undefined) {
+        process.env[k] = v;
+      }
+    }
+  } catch (e) {}
+}
+
 import { createRequestListener } from "@react-router/node";
 import type { ServerBuild } from "react-router";
 import { isApiOwned, resolveRedirect } from "@aihot/contracts/http-policy";
