@@ -39,13 +39,43 @@ export async function pushSelected(articleId: string, now = new Date()): Promise
     : [];
   const targets = await deliverContent({ subjectKind: "selected", subjectId: articleId, dedupeKey, contentAt: r.discovered_at, card: content.card, siblings });
 
-  // Telegram push to @IndieRadarPro
+  // Telegram push to @IndieRadarPro — digest window: the top item is pushed when selected, others batched hourly.
   const tgDedupe = `tg:${dedupeKey}`;
+  const TG_CHAT = "@IndieRadarPro";
+  const TG_MAX_PER_HOUR = 3;
   try {
     const [existingTg] = await sql`SELECT 1 FROM deliveries WHERE dedupe_key = ${tgDedupe}`;
     if (!existingTg) {
+      const hourAgo = new Date(now.getTime() - 3600_000);
+      const [{ recent_count }] = await sql<{ recent_count: number }[]>`
+        SELECT count(*)::int AS recent_count FROM deliveries
+        WHERE target_key = 'telegram-content' AND status = 'sent' AND sent_at > ${hourAgo}`;
+
+      // Allow an immediate first post of the hour, then enforce the cap (3/hour) with a delay.
+      if (recent_count >= TG_MAX_PER_HOUR) {
+        const [oldestPending] = await sql<{ oldest: string | null }[]>`
+          SELECT min(sent_at)::text AS oldest FROM deliveries
+          WHERE target_key = 'telegram-content' AND status = 'sent' AND sent_at > ${hourAgo}`;
+        const waitMs = oldestPending?.oldest
+          ? Math.max(120_000, new Date(oldestPending.oldest).getTime() + 3600_000 - now.getTime())
+          : 600_000;
+        console.log(`[Telegram] Rate cap reached (${recent_count}/${TG_MAX_PER_HOUR} in last hour); delaying ${articleId} by ${Math.round(waitMs / 60000)} min`);
+        // Record as pending so we can track it, without sending.
+        await sql`
+          INSERT INTO notify_targets (key, purpose, kind, enabled, note)
+          VALUES ('telegram-content', 'content', 'log', true, 'Telegram @IndieRadarPro')
+          ON CONFLICT (key) DO UPDATE SET enabled = true
+        `;
+        await sql`
+          INSERT INTO deliveries (target_key, subject_kind, subject_id, dedupe_key, status)
+          VALUES ('telegram-content', 'selected', ${articleId}, ${tgDedupe}, 'pending')
+          ON CONFLICT (target_key, dedupe_key) DO NOTHING
+        `;
+        return { status: "retry", after: new Date(now.getTime() + waitMs), reason: "telegram hourly cap" };
+      }
+
       const tgRes = await sendTelegramPost({
-        chatId: "@IndieRadarPro",
+        chatId: TG_CHAT,
         titleZh: r.title,
         summaryZh: r.summary ?? "",
         reasonZh: r.reason,

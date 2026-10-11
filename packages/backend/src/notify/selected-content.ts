@@ -17,6 +17,8 @@ interface Row {
   summary: string | null;
   reason: string | null;
   category: CategoryKey | null;
+  tags: string[];
+  score: number | null;
   source_name: string;
   source_tier: string;
   url: string;
@@ -52,7 +54,7 @@ export async function selectedContent(articleId: string, now = new Date()): Prom
   | { status: "skipped"; reason: string }
 > {
   const [r] = await sql<Row[]>`
-    SELECT p.article_id, p.selected, p.visibility, p.title, p.summary, p.reason, p.category, s.name AS source_name, s.tier AS source_tier, p.url,
+    SELECT p.article_id, p.selected, p.visibility, p.title, p.summary, p.reason, p.category, p.tags, p.score, s.name AS source_name, s.tier AS source_tier, p.url,
            p.timeline_at, p.published_at, p.discovered_at, p.backfill, p.fact_id,
            coalesce((o.fields->>'silent')::boolean, false) AS silent
     FROM publications p JOIN sources s ON s.id = p.source_id LEFT JOIN editorial_overrides o ON o.article_id = p.article_id
