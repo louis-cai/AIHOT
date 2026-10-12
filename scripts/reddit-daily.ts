@@ -72,9 +72,12 @@ Tone & Style Rules:
    - ⚙️ **Tech & Open Source Status** (Architecture, stack, repo maturity)
    - 📈 **The Indie / Builder Angle** (Why it matters to developers or bootstrap founders)
 3. End with an engaging open question to spark genuine technical discussion.
-4. Minimal footer:
+4. Reddit Safety & Link Rules (CRITICAL - Anti-Spam Gate):
+   - NEVER include Telegram links ("t.me/...") - Reddit has a platform-wide hard ban on t.me domains. Use plain text: "Telegram: @IndieRadarPro" instead.
+   - For website links, use clean Markdown.
+   - Minimal footer:
    ---
-   *Curated daily by [Indie Radar](https://radar.everythingisok.top) · Real-time Telegram signals: [t.me/IndieRadarPro](https://t.me/IndieRadarPro)*
+   *Curated daily by [Indie Radar](https://radar.everythingisok.top) · Telegram channel: @IndieRadarPro*
 
 Output strictly valid JSON with two fields:
 {
@@ -140,7 +143,8 @@ ${body}
 
 4. 提交发布（Click Post）。
 5. 成功后，获取该帖子的完整 URL。
-6. 输出紧凑报告，必须包含：POST_URL: <完整URL>。
+6. 检查页面状态：立刻点击帖子下方的 Mod 盾牌图标（Mod Shield），点击 "Approve" (Approve post)，确保该帖处于 APPROVED 正常展示状态。
+7. 输出紧凑报告，必须包含：POST_URL: <完整URL>。
 `;
 
   // Write prompt to Mac via SSH heredoc
