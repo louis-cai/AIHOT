@@ -1,0 +1,242 @@
+import { sql } from "@aihot/backend/db";
+import { sendDiscordPost } from "@aihot/backend/notify/discord";
+import { readFileSync, writeFileSync } from "fs";
+import { execSync } from "child_process";
+
+const MAC_IP = "100.105.119.57";
+const MAC_USER = "cailu";
+const BIFROST_URL = "http://127.0.0.1:8081/v1/chat/completions";
+
+async function getBifrostKey(): Promise<string> {
+  return readFileSync("/home/louis/.keys/bifrost_indie_radar_key", "utf8").trim();
+}
+
+export interface PublicationItem {
+  article_id: string;
+  title: string;
+  original_title: string | null;
+  score: number;
+  category: string;
+  url: string;
+  summary: string;
+  reason: string;
+}
+
+// 1. Fetch top candidates from PostgreSQL
+export async function getTopDailySignals(limit = 4): Promise<PublicationItem[]> {
+  const items = await sql<PublicationItem[]>`
+    SELECT 
+      p.article_id,
+      p.title,
+      p.original_title,
+      p.score,
+      p.category,
+      p.url,
+      p.summary,
+      p.reason
+    FROM publications p
+    LEFT JOIN deliveries d ON d.target_key = 'reddit-daily' AND d.subject_id = p.article_id
+    WHERE p.score >= 70
+      AND p.visibility = 'public'
+      AND d.subject_id IS NULL
+    ORDER BY p.score DESC, p.timeline_at DESC
+    LIMIT ${limit};
+  `;
+  return items;
+}
+
+// 2. Synthesize into high-signal English Reddit Markdown using Bifrost LLM
+export async function generateRedditPost(items: PublicationItem[]): Promise<{ title: string; body: string }> {
+  const key = await getBifrostKey();
+  const todayStr = new Date().toISOString().split("T")[0];
+
+  const promptInput = items.map((it, idx) => `
+[Item ${idx + 1}]
+Title: ${it.title}
+Original Title: ${it.original_title || it.title}
+Score: ${it.score} / 100
+Category: ${it.category}
+URL: ${it.url}
+Summary: ${it.summary}
+Key Takeaway / Reason: ${it.reason}
+`).join("\n---\n");
+
+  const systemPrompt = `You are the lead editor of "Indie Radar" (r/IndieRadar), a curated intelligence hub for indie hackers, software builders, and cross-border SaaS founders.
+Your job is to transform raw curated tech & indie signals into an engaging, high-signal, authentic daily roundup post for Reddit.
+
+Tone & Style Rules:
+1. 100% natural, fluent English written by an experienced developer/founder. No corporate PR buzzwords or AI filler ("delve", "testament", "revolutionize").
+2. Crisp, structured breakdown for each project:
+   - 🛠 **[Project / Signal Name](Link)**
+   - 💡 **What it does / The Core Problem** (1-2 punchy sentences)
+   - ⚙️ **Tech & Open Source Status** (Architecture, stack, repo maturity)
+   - 📈 **The Indie / Builder Angle** (Why it matters to developers or bootstrap founders)
+3. End with an engaging open question to spark genuine technical discussion.
+4. Minimal footer:
+   ---
+   *Curated daily by [Indie Radar](https://radar.everythingisok.top) · Real-time Telegram signals: [t.me/IndieRadarPro](https://t.me/IndieRadarPro)*
+
+Output strictly valid JSON with two fields:
+{
+  "title": "[Indie Radar Daily] Top Signals Today: <Short Catchy Hook of 2-3 main items> (Date)",
+  "body": "<Complete Reddit Markdown content>"
+}`;
+
+  const res = await fetch(BIFROST_URL, {
+    method: "POST",
+    headers: {
+      "Authorization": `Bearer ${key}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({
+      model: "tier1",
+      messages: [
+        { role: "system", content: systemPrompt },
+        { role: "user", content: `Please generate today's Reddit digest (${todayStr}) from these top signals:\n\n${promptInput}` },
+      ],
+      response_format: { type: "json_object" },
+      temperature: 0.3,
+    }),
+  });
+
+  if (!res.ok) {
+    const errText = await res.text();
+    throw new Error(`Bifrost LLM request failed (${res.status}): ${errText}`);
+  }
+
+  const json = await res.json();
+  let content = json.choices[0]?.message?.content?.trim() || "";
+  // Strip markdown code fences if present
+  if (content.startsWith("```")) {
+    content = content.replace(/^```(?:json)?\n?/, "").replace(/\n?```$/, "").trim();
+  }
+  const parsed = JSON.parse(content);
+  return {
+    title: parsed.title,
+    body: parsed.body,
+  };
+}
+
+// 3. Dispatch to Mac Merrick via ego-browser
+export async function dispatchPostToMac(title: string, body: string): Promise<{ ok: boolean; url?: string; output: string }> {
+  // Test connectivity
+  try {
+    execSync(`ssh -o BatchMode=yes -o ConnectTimeout=5 ${MAC_USER}@${MAC_IP} "echo ping"`, { stdio: "ignore" });
+  } catch (e) {
+    return { ok: false, output: `Mac at ${MAC_IP} is not reachable via SSH.` };
+  }
+
+  const tempTaskFile = `/tmp/merrick_reddit_task_${Date.now()}.txt`;
+  const taskPrompt = `你是 Merrick（Mac 端合伙人）。请使用本地 ego-browser skill 在 ego lite 中操作：
+
+目标：在 Reddit 社区 r/IndieRadar 发送今天的每日英文精选长帖：
+
+1. 打开 https://www.reddit.com/r/IndieRadar/submit
+2. 填写帖子标题（Title）：
+${title}
+
+3. 填写帖子正文（Post Content / Markdown）：
+${body}
+
+4. 提交发布（Click Post）。
+5. 成功后，获取该帖子的完整 URL。
+6. 输出紧凑报告，必须包含：POST_URL: <完整URL>。
+`;
+
+  // Write prompt to Mac via SSH heredoc
+  execSync(`ssh ${MAC_USER}@${MAC_IP} "cat > ${tempTaskFile}"`, { input: taskPrompt });
+
+  // Run hermes chat on Mac
+  try {
+    const output = execSync(
+      `ssh ${MAC_USER}@${MAC_IP} "export PATH=\\$HOME/.local/bin:\\$PATH; /Users/cailu/.hermes/hermes-agent/venv/bin/hermes chat --run-budget 360 -Q --query-file ${tempTaskFile} && rm -f ${tempTaskFile}"`,
+      { encoding: "utf8", timeout: 360_000 }
+    );
+    const match = output.match(/https:\/\/www\.reddit\.com\/r\/IndieRadar\/comments\/[a-zA-Z0-9_/-]+/);
+    const url = match ? match[0] : undefined;
+    return { ok: true, url, output };
+  } catch (e: any) {
+    return { ok: false, output: e.stdout || e.message };
+  }
+}
+
+// 4. Record delivery in postgres
+export async function recordDelivery(articleIds: string[], note: string): Promise<void> {
+  const todayStr = new Date().toISOString().split("T")[0];
+  await sql`
+    INSERT INTO notify_targets (key, purpose, kind, enabled, note)
+    VALUES ('reddit-daily', 'content', 'log', true, 'Reddit r/IndieRadar')
+    ON CONFLICT (key) DO UPDATE SET enabled = true;
+  `;
+  for (const id of articleIds) {
+    await sql`
+      INSERT INTO deliveries (target_key, subject_kind, subject_id, dedupe_key, status, response, sent_at)
+      VALUES ('reddit-daily', 'selected', ${id}, ${`reddit-${todayStr}-${id}`}, 'sent', ${note}, now())
+      ON CONFLICT (target_key, dedupe_key) DO NOTHING;
+    `;
+  }
+}
+
+async function main() {
+  const isPost = process.argv.includes("--post");
+  const limitArg = process.argv.find(a => a.startsWith("--limit="));
+  const limit = limitArg ? parseInt(limitArg.split("=")[1], 10) : 3;
+
+  console.log(`[Reddit Daily] Finding top ${limit} candidates (score >= 70)...`);
+  const items = await getTopDailySignals(limit);
+
+  if (items.length === 0) {
+    console.log("[Reddit Daily] No new qualified items found today. Exiting.");
+    process.exit(0);
+  }
+
+  console.log(`[Reddit Daily] Selected ${items.length} items:`);
+  for (const it of items) {
+    console.log(`  - [${it.score}] ${it.title}`);
+  }
+
+  console.log("\n[Reddit Daily] Generating English digest via Bifrost LLM...");
+  const post = await generateRedditPost(items);
+  console.log(`\n=== Title ===\n${post.title}\n`);
+  console.log(`=== Body ===\n${post.body}\n`);
+
+  if (!isPost) {
+    console.log("[Reddit Daily] Run with --post to dispatch to Mac Merrick & ego-browser.");
+    process.exit(0);
+  }
+
+  console.log("[Reddit Daily] Dispatching post to Mac Merrick (ego lite)...");
+  const dispatchRes = await dispatchPostToMac(post.title, post.body);
+
+  if (!dispatchRes.ok) {
+    console.error("[Reddit Daily] Dispatch failed:", dispatchRes.output);
+    process.exit(1);
+  }
+
+  console.log("[Reddit Daily] Successfully posted!");
+  console.log("Post URL:", dispatchRes.url || "Check output below");
+  console.log("Merrick output:\n", dispatchRes.output);
+
+  // Record in PostgreSQL deliveries
+  const articleIds = items.map(it => it.article_id);
+  await recordDelivery(articleIds, dispatchRes.url || "posted");
+  console.log("[Reddit Daily] Recorded delivery in PostgreSQL database.");
+
+  // Mirror to Discord
+  await sendDiscordPost({
+    titleZh: `Reddit 每日精选长帖已发布: ${post.title}`,
+    summaryZh: `今日精选 ${items.length} 篇出海硬核信号已通过 Merrick 自动发布至 r/IndieRadar。\n\n🔗 帖子直达: ${dispatchRes.url || "https://www.reddit.com/r/IndieRadar/"}`,
+    url: dispatchRes.url || "https://www.reddit.com/r/IndieRadar/",
+  });
+  console.log("[Reddit Daily] Mirrored announcement to Discord.");
+
+  process.exit(0);
+}
+
+// Execute if called directly
+if (process.argv[1]?.endsWith("reddit-daily.ts")) {
+  main().catch(err => {
+    console.error("[Reddit Daily] Fatal error:", err);
+    process.exit(1);
+  });
+}
