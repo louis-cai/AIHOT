@@ -27,7 +27,7 @@ function gap(a: string, b: string): number {
   return H * 0.085;
 }
 
-const S = SITE.subject;
+const S = "出海";
 const NAMEPLATES: Record<string, Array<{ text: string; accent: boolean }>> = {
   daily: [
     { text: S, accent: true },
@@ -42,7 +42,7 @@ const NAMEPLATES: Record<string, Array<{ text: string; accent: boolean }>> = {
     { text: "月报", accent: false },
   ],
   archive: [
-    { text: "日报", accent: false },
+    { text: "出海日报", accent: false },
     { text: "合订本", accent: true },
   ],
 };
