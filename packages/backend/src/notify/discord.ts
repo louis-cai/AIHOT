@@ -7,14 +7,28 @@ try {
   }
 } catch (e) {}
 
+/** Night silence in Asia/Shanghai (UTC+8): 23:00 to 08:30 */
+export function isNightSilence(now = new Date()): boolean {
+  const beijingTime = new Date(now.getTime() + 8 * 3600_000);
+  const hour = beijingTime.getUTCHours();
+  const minute = beijingTime.getUTCMinutes();
+  return hour >= 23 || hour < 8 || (hour === 8 && minute < 30);
+}
+
 export interface DiscordPostOptions {
   titleZh: string;
   summaryZh: string;
   reasonZh?: string | null;
   url?: string | null;
+  bypassNightSilence?: boolean;
 }
 
-export async function sendDiscordPost(opts: DiscordPostOptions): Promise<{ ok: boolean; status?: number; error?: string }> {
+export async function sendDiscordPost(opts: DiscordPostOptions): Promise<{ ok: boolean; status?: number; error?: string; skipped?: boolean }> {
+  if (!opts.bypassNightSilence && isNightSilence()) {
+    console.log("[Discord] Night silence active (23:00-08:30 Asia/Shanghai); skipping push.");
+    return { ok: true, skipped: true, error: "Night silence active (23:00-08:30 Asia/Shanghai)" };
+  }
+
   if (!webhookUrl) {
     return { ok: false, error: "Missing Discord Webhook URL in ~/.keys/discord_indie_radar_webhook" };
   }

@@ -226,13 +226,19 @@ async function main() {
   await recordDelivery(articleIds, dispatchRes.url || "posted");
   console.log("[Reddit Daily] Recorded delivery in PostgreSQL database.");
 
-  // Mirror to Discord
-  await sendDiscordPost({
+  // Mirror to Discord (respects 23:00-08:30 Asia/Shanghai night silence)
+  const dRes = await sendDiscordPost({
     titleZh: `Reddit 每日精选长帖已发布: ${post.title}`,
     summaryZh: `今日精选 ${items.length} 篇出海硬核信号已通过 Merrick 自动发布至 r/IndieRadar。\n\n🔗 帖子直达: ${dispatchRes.url || "https://www.reddit.com/r/IndieRadar/"}`,
     url: dispatchRes.url || "https://www.reddit.com/r/IndieRadar/",
   });
-  console.log("[Reddit Daily] Mirrored announcement to Discord.");
+  if (dRes.skipped) {
+    console.log("[Reddit Daily] Discord mirror skipped due to night silence (23:00-08:30 Asia/Shanghai).");
+  } else if (dRes.ok) {
+    console.log("[Reddit Daily] Mirrored announcement to Discord.");
+  } else {
+    console.error("[Reddit Daily] Failed to mirror to Discord:", dRes.error);
+  }
 
   process.exit(0);
 }
