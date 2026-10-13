@@ -25,6 +25,11 @@
 
 ## 要守住的规则
 
+- **生产发布四道闸门（Kanban Pipeline 铁律，Louis 2026-10-13 固化）**：
+  严禁任何 Agent 单方面写完后端/通知代码后直接执行 `pm2 restart` 裸更生产！所有涉及数据库变更、消息推送、外部 API 的改动，必须通过 `kanban-pipeline-ops` 技能建立 3-Stage 任务链：
+  1. `Stage 1: Dev & Smoke Test` (hacker) — 必须编写独立冒烟测试脚本，断言外部调用与数据库真实记账落盘，本地测试物理 exit 0；
+  2. `Stage 2: Independent Review` (vps-judge / merrick) — 强制代码审查，一票否决项：严禁在单个 prepared statement 中拼多条 SQL；严禁 try-catch 静默吞异常；严禁副作用与记账非原子性；
+  3. `Stage 3: Production Deploy` (hacker) — 前两阶段全绿后方可执行 `npm run build`、`pm2 restart` 与 10 秒无异常日志探针。
 - 前端（`apps/web`）只通过 HTTP 读 `apps/api`，数据库、模型调用和密钥只在后端。
 - 所有公开出口都从 `packages/backend/src/publication/` 这一个读取层读，新增公开出口也一样。
 - 读者打开页面不触发模型调用；模型只在 worker 的任务里调用。
