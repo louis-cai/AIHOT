@@ -74,10 +74,12 @@ export async function pushSelected(articleId: string, now = new Date()): Promise
         await sql`
           INSERT INTO notify_targets (key, purpose, kind, enabled, note)
           VALUES ('telegram-content', 'content', 'log', true, 'Telegram @IndieRadarPro')
-          ON CONFLICT (key) DO UPDATE SET enabled = true;
+          ON CONFLICT (key) DO UPDATE SET enabled = true
+        `;
+        await sql`
           INSERT INTO deliveries (target_key, subject_kind, subject_id, dedupe_key, status)
           VALUES ('telegram-content', 'selected', ${articleId}, ${tgDedupe}, 'skipped')
-          ON CONFLICT (target_key, dedupe_key) DO NOTHING;
+          ON CONFLICT (target_key, dedupe_key) DO NOTHING
         `;
       } else {
         // 2. Check night silence (23:00 - 08:30 Asia/Shanghai)
@@ -96,10 +98,12 @@ export async function pushSelected(articleId: string, now = new Date()): Promise
           await sql`
             INSERT INTO notify_targets (key, purpose, kind, enabled, note)
             VALUES ('telegram-content', 'content', 'log', true, 'Telegram @IndieRadarPro')
-            ON CONFLICT (key) DO UPDATE SET enabled = true;
+            ON CONFLICT (key) DO UPDATE SET enabled = true
+          `;
+          await sql`
             INSERT INTO deliveries (target_key, subject_kind, subject_id, dedupe_key, status)
             VALUES ('telegram-content', 'selected', ${articleId}, ${tgDedupe}, 'skipped')
-            ON CONFLICT (target_key, dedupe_key) DO NOTHING;
+            ON CONFLICT (target_key, dedupe_key) DO NOTHING
           `;
         } else {
           // 4. Check cooldown between posts (min 150 minutes = 2.5 hours)
@@ -130,10 +134,12 @@ export async function pushSelected(articleId: string, now = new Date()): Promise
             await sql`
               INSERT INTO notify_targets (key, purpose, kind, enabled, note)
               VALUES ('telegram-content', 'content', 'log', true, 'Telegram @IndieRadarPro')
-              ON CONFLICT (key) DO UPDATE SET enabled = true;
+              ON CONFLICT (key) DO UPDATE SET enabled = true
+            `;
+            await sql`
               INSERT INTO deliveries (target_key, subject_kind, subject_id, dedupe_key, status, sent_at)
               VALUES ('telegram-content', 'selected', ${articleId}, ${tgDedupe}, 'sent', now())
-              ON CONFLICT (target_key, dedupe_key) DO NOTHING;
+              ON CONFLICT (target_key, dedupe_key) DO NOTHING
             `;
             console.log(`[Telegram] Pushed selected article ${articleId}: ${r.title} (msg: ${tgRes.messageId})`);
 
