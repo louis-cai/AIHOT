@@ -173,6 +173,49 @@ test("Author X handle extraction: extracts handles across V2EX, Product Hunt, Gi
   assert.equal(filteredResult.confidence, null);
 });
 
+test("Regression: prevent false-positive X handle extraction on v2ex/nodeseek URLs and platform subpaths", () => {
+  // 1. https://www.v2ex.com/t/1249106#reply0 must NOT extract any handle (returns xHandle: null)
+  const v2exUrlResult = detectXAuthor({
+    source: "V2EX",
+    url: "https://www.v2ex.com/t/1249106#reply0",
+    title: "V2EX Post",
+    summary: "Discussion about development",
+  });
+  assert.equal(v2exUrlResult.xHandle, null, "v2ex.com URL must NOT extract 't' as X handle");
+  assert.equal(v2exUrlResult.confidence, null);
+
+  const v2exBodyResult = detectXAuthor({
+    source: "V2EX",
+    bodyText: "Visit thread at https://www.v2ex.com/t/1249106#reply0 for details",
+  });
+  assert.equal(v2exBodyResult.xHandle, null, "v2ex.com URL in bodyText must NOT extract 't' as X handle");
+  assert.equal(v2exBodyResult.confidence, null);
+
+  // 2. https://nodeseek.com/post-983302-1 must NOT extract any handle
+  const nodeSeekResult = detectXAuthor({
+    source: "NodeSeek",
+    url: "https://nodeseek.com/post-983302-1",
+    title: "NodeSeek Post",
+    summary: "NodeSeek discussion",
+  });
+  assert.equal(nodeSeekResult.xHandle, null, "nodeseek.com URL must NOT extract any handle");
+  assert.equal(nodeSeekResult.confidence, null);
+
+  // 3. https://x.com/valid_user_123 must extract valid_user_123 with confidence: high
+  const validXResult = detectXAuthor({
+    url: "https://x.com/valid_user_123",
+  });
+  assert.equal(validXResult.xHandle, "valid_user_123");
+  assert.equal(validXResult.confidence, "high");
+
+  // 4. https://twitter.com/status/12345 must NOT extract status as a handle
+  const statusResult = detectXAuthor({
+    url: "https://twitter.com/status/12345",
+  });
+  assert.equal(statusResult.xHandle, null, "https://twitter.com/status/12345 must NOT extract 'status' as handle");
+  assert.equal(statusResult.confidence, null);
+});
+
 test("Tweet formatting: Target A (Personal) and Target B (Brand) match specification format", () => {
   // Target A: Personal format
   const personalTweet = formatPersonalTweet({

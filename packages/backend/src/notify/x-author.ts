@@ -36,6 +36,14 @@ export const X_PLATFORM_KEYWORDS = new Set([
   "hashtag",
   "tos",
   "privacy",
+  "status",
+  "jobs",
+  "help",
+  "about",
+  "blog",
+  "developer",
+  "api",
+  "support",
 ]);
 
 /**
@@ -88,7 +96,8 @@ export function isChineseContent(meta: XAuthorMetadata): boolean {
 /**
  * Regular expressions for Twitter / X profile URLs and mentions.
  */
-const X_PROFILE_URL_REGEX = /(?:https?:\/\/)?(?:www\.)?(?:twitter\.com|x\.com)\/([a-zA-Z0-9_]{1,15})(?=[^a-zA-Z0-9_]|$)/gi;
+export const X_PROFILE_URL_REGEX =
+  /(?:^|[^a-zA-Z0-9_.-])(?:https?:\/\/)?(?:www\.)?(?:twitter\.com|x\.com)\/([a-zA-Z0-9_]{1,15})(?=[^a-zA-Z0-9_]|$)/gi;
 const X_MENTION_REGEX = /(?:^|[^a-zA-Z0-9_])@([a-zA-Z0-9_]{1,15})\b/g;
 
 /**
