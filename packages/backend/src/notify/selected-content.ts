@@ -28,6 +28,9 @@ interface Row {
   backfill: boolean;
   fact_id: number | null;
   silent: boolean;
+  author: string | null;
+  language: string | null;
+  body_text: string | null;
 }
 
 function card(r: Row) {
@@ -56,8 +59,9 @@ export async function selectedContent(articleId: string, now = new Date()): Prom
   const [r] = await sql<Row[]>`
     SELECT p.article_id, p.selected, p.visibility, p.title, p.summary, p.reason, p.category, p.tags, p.score, s.name AS source_name, s.tier AS source_tier, p.url,
            p.timeline_at, p.published_at, p.discovered_at, p.backfill, p.fact_id,
-           coalesce((o.fields->>'silent')::boolean, false) AS silent
-    FROM publications p JOIN sources s ON s.id = p.source_id LEFT JOIN editorial_overrides o ON o.article_id = p.article_id
+           coalesce((o.fields->>'silent')::boolean, false) AS silent,
+           a.author, a.language, a.body_text
+    FROM publications p JOIN sources s ON s.id = p.source_id LEFT JOIN articles a ON a.id = p.article_id LEFT JOIN editorial_overrides o ON o.article_id = p.article_id
     WHERE p.article_id = ${articleId}`;
   if (!r || !r.selected || r.visibility !== "public") return { status: "skipped", reason: "not public selected" };
   if (r.silent) return { status: "skipped", reason: "silenced" };

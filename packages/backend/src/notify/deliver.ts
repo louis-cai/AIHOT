@@ -9,6 +9,7 @@ import { config, credential } from "../config.ts";
 import { sql } from "../db.ts";
 import { postWebhook } from "./feishu.ts";
 import { selectedContent } from "./selected-content.ts";
+import { ensureXNotifyTargets } from "./x.ts";
 
 export interface DeliveryRequest {
   /** "selected" for the engine's cards; a module's deliveries carry its own kind. */
@@ -41,6 +42,7 @@ export async function ensureContentTargets() {
       ('feishu-content-main', 'content', 'feishu_webhook', false, 'FEISHU_PUSH_WEBHOOK_URL', '飞书内容主群'),
       ('feishu-content-mirror', 'content', 'feishu_webhook', false, 'FEISHU_PUSH_MIRROR_WEBHOOK_URL', '飞书内容镜像群')
     ON CONFLICT (key) DO NOTHING`;
+  await ensureXNotifyTargets();
 }
 
 /** The acknowledgement and stored outcome follow the same rules for first sends and recovery. */

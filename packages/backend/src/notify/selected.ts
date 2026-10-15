@@ -7,6 +7,8 @@ import { deliverContent } from "./deliver.ts";
 import { selectedContent } from "./selected-content.ts";
 import { sendTelegramPost } from "./telegram.ts";
 import { sendDiscordPost } from "./discord.ts";
+import { sendXPost, ensureXNotifyTargets } from "./x.ts";
+import { detectXAuthor } from "./x-author.ts";
 
 const LEASE_MS = 10 * 60_000;
 
@@ -81,6 +83,27 @@ export async function pushSelected(articleId: string, now = new Date()): Promise
           VALUES ('telegram-content', 'selected', ${articleId}, ${tgDedupe}, 'skipped')
           ON CONFLICT (target_key, dedupe_key) DO NOTHING
         `;
+
+        // Record skipped for X distribution below threshold
+        try {
+          await ensureXNotifyTargets();
+          const authorInfo = detectXAuthor({
+            title: r.title,
+            summary: r.summary,
+            source_name: r.source_name,
+          });
+          const xTargetKey = authorInfo.isChinese && authorInfo.xHandle && authorInfo.confidence === "high"
+            ? "x-personal-content"
+            : "x-brand-content";
+          const xDedupe = `${xTargetKey}:${dedupeKey}`;
+          await sql`
+            INSERT INTO deliveries (target_key, subject_kind, subject_id, dedupe_key, status)
+            VALUES (${xTargetKey}, 'selected', ${articleId}, ${xDedupe}, 'skipped')
+            ON CONFLICT (target_key, dedupe_key) DO NOTHING
+          `;
+        } catch (xErr) {
+          console.error(`[X Post] Error recording below-threshold skipped delivery for ${articleId}:`, xErr);
+        }
       } else {
         // 2. Check night silence (23:00 - 08:30 Asia/Shanghai)
         const nightDelay = getNightSilenceDelay(now);
@@ -153,6 +176,56 @@ export async function pushSelected(articleId: string, now = new Date()): Promise
               if (dRes.ok) console.log(`[Discord] Mirrored selected article ${articleId} to Discord community`);
               else console.error(`[Discord] Error mirroring ${articleId}:`, dRes.error);
             }).catch(e => console.error(`[Discord] Webhook error:`, e));
+
+            // Also mirror to X (dual-account distribution pipeline)
+            try {
+              const authorInfo = detectXAuthor({
+                author: r.author,
+                url: r.url,
+                title: r.title,
+                summary: r.summary,
+                source_name: r.source_name,
+                language: r.language,
+              });
+              const xTargetKey = authorInfo.isChinese && authorInfo.xHandle && authorInfo.confidence === "high"
+                ? "x-personal-content"
+                : "x-brand-content";
+              const xDedupe = `${xTargetKey}:${dedupeKey}`;
+              const [existingX] = await sql`SELECT 1 FROM deliveries WHERE dedupe_key = ${xDedupe}`;
+              if (!existingX) {
+                const xRes = await sendXPost({
+                  articleId,
+                  title: r.title,
+                  summary: r.summary,
+                  reason: r.reason,
+                  author: r.author,
+                  url: r.url,
+                  sourceName: r.source_name,
+                  language: r.language,
+                  bodyText: r.body_text,
+                });
+                if (xRes.ok) {
+                  await ensureXNotifyTargets();
+                  await sql`
+                    INSERT INTO deliveries (target_key, subject_kind, subject_id, dedupe_key, status, sent_at)
+                    VALUES (${xRes.targetKey}, 'selected', ${articleId}, ${xDedupe}, 'sent', now())
+                    ON CONFLICT (target_key, dedupe_key) DO NOTHING
+                  `;
+                  console.log(`[X Post] Pushed selected article ${articleId} to ${xRes.targetKey} (tweet: ${xRes.tweetId})`);
+                } else {
+                  const status = xRes.skipped ? "skipped" : "failed";
+                  await ensureXNotifyTargets();
+                  await sql`
+                    INSERT INTO deliveries (target_key, subject_kind, subject_id, dedupe_key, status, response)
+                    VALUES (${xRes.targetKey}, 'selected', ${articleId}, ${xDedupe}, ${status}, ${xRes.reason ?? xRes.error ?? null})
+                    ON CONFLICT (target_key, dedupe_key) DO NOTHING
+                  `;
+                  console.log(`[X Post] ${status} for ${articleId} (${xRes.targetKey}): ${xRes.reason ?? xRes.error}`);
+                }
+              }
+            } catch (xErr) {
+              console.error(`[X Post] Error pushing ${articleId}:`, xErr);
+            }
           }
         }
       }
