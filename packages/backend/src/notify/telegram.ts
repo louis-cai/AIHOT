@@ -1,4 +1,5 @@
 import { readFileSync, existsSync } from "node:fs";
+import { sql } from "../db.ts";
 
 let token: string | null = null;
 try {
@@ -14,6 +15,7 @@ export interface TelegramPostOptions {
   reasonZh?: string | null;
   tags?: string[];
   url?: string | null;
+  apiEndpoint?: string;
 }
 
 export function formatTelegramPost(opts: TelegramPostOptions): string {
@@ -32,16 +34,22 @@ export function formatTelegramPost(opts: TelegramPostOptions): string {
     parts.push(`💡 *速评*：${escapeMarkdown(opts.reasonZh)}`);
   }
   
-  // Tags & Links
+  // Tags
   const tagsFormatted = (opts.tags ?? [])
     .filter(t => t && t !== "其他")
     .map(t => `#${t.replace(/[\s\/-]+/g, "_")}`)
     .slice(0, 3)
     .join(" ");
 
-  parts.push("");
   if (tagsFormatted) {
+    parts.push("");
     parts.push(tagsFormatted);
+  }
+
+  // Link
+  if (opts.url) {
+    parts.push("");
+    parts.push(`🔗 体验/源码：${opts.url}`);
   }
   
   return parts.join("\n");
@@ -52,30 +60,23 @@ function escapeMarkdown(text: string): string {
   return text.replace(/([_*`\[])/g, "\\$1");
 }
 
-export async function sendTelegramPost(opts: TelegramPostOptions): Promise<{ ok: boolean; messageId?: number; error?: string }> {
-  if (!token) {
-    return { ok: false, error: "Missing Telegram Bot Token in ~/.keys/telegram_indie_radar_bot_token" };
-  }
-
+export function buildTelegramPayload(opts: TelegramPostOptions): Record<string, unknown> {
   const text = formatTelegramPost(opts);
-  const endpoint = `https://api.telegram.org/bot${token}/sendMessage`;
-
-  const payload: Record<string, unknown> = {
+  return {
     chat_id: opts.chatId,
     text,
     parse_mode: "Markdown",
     disable_web_page_preview: false,
   };
+}
 
-  if (opts.url) {
-    payload.reply_markup = {
-      inline_keyboard: [
-        [
-          { text: "🔗 直达体验 / 源码", url: opts.url }
-        ]
-      ]
-    };
+export async function sendTelegramPost(opts: TelegramPostOptions): Promise<{ ok: boolean; messageId?: number; error?: string }> {
+  if (!token && !opts.apiEndpoint) {
+    return { ok: false, error: "Missing Telegram Bot Token in ~/.keys/telegram_indie_radar_bot_token" };
   }
+
+  const endpoint = opts.apiEndpoint ?? `https://api.telegram.org/bot${token}/sendMessage`;
+  const payload = buildTelegramPayload(opts);
 
   try {
     const res = await fetch(endpoint, {
@@ -91,5 +92,38 @@ export async function sendTelegramPost(opts: TelegramPostOptions): Promise<{ ok:
     return { ok: false, error: json.description ?? "Unknown error" };
   } catch (e: any) {
     return { ok: false, error: e.message };
+  }
+}
+
+export async function ensureTelegramNotifyTarget(db: any = sql): Promise<void> {
+  await db`
+    INSERT INTO notify_targets (key, purpose, kind, enabled, note)
+    VALUES ('telegram-content', 'content', 'log', true, 'Telegram @IndieRadarPro')
+    ON CONFLICT (key) DO UPDATE SET enabled = true
+  `;
+}
+
+export async function recordTelegramDelivery(
+  params: {
+    articleId: string;
+    dedupeKey: string;
+    status: "sent" | "skipped" | "failed";
+    sentAt?: Date | null;
+  },
+  db: any = sql
+): Promise<void> {
+  await ensureTelegramNotifyTarget(db);
+  if (params.status === "sent") {
+    await db`
+      INSERT INTO deliveries (target_key, subject_kind, subject_id, dedupe_key, status, sent_at)
+      VALUES ('telegram-content', 'selected', ${params.articleId}, ${params.dedupeKey}, 'sent', ${params.sentAt ?? new Date()})
+      ON CONFLICT (target_key, dedupe_key) DO NOTHING
+    `;
+  } else {
+    await db`
+      INSERT INTO deliveries (target_key, subject_kind, subject_id, dedupe_key, status)
+      VALUES ('telegram-content', 'selected', ${params.articleId}, ${params.dedupeKey}, ${params.status})
+      ON CONFLICT (target_key, dedupe_key) DO NOTHING
+    `;
   }
 }
