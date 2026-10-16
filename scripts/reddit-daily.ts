@@ -224,20 +224,24 @@ ${title}
 3. 填写帖子正文（Post Content / Markdown）：
 ${body}
 
-4. 提交发布（Click Post）。
-5. 成功后，获取该帖子的完整 URL。
-6. 检查页面状态：立刻点击帖子下方的 Mod 盾牌图标（Mod Shield），点击 "Approve" (Approve post)，确保该帖处于 APPROVED 正常展示状态。
-7. 输出紧凑报告，必须包含：POST_URL: <完整URL>。
+操作提示（避免常见 DOM 陷阱）：
+- 标题直接 fill 到 Title 输入框。
+- 正文默认为 Rich Text，切换 Markdown 请点击工具栏右侧更多选项里的 Switch to Markdown，或直接通过 DOM evaluate / fill 写入。
+- 点击 Post 按钮提交。
+- 提交后等待页面跳转至 https://www.reddit.com/r/IndieRadar/comments/... 并提取该 URL。
+- 检查页面状态：立刻点击帖子下方的 Mod 盾牌图标（Mod Shield），点击 "Approve" (Approve post)，确保该帖处于 APPROVED 正常展示状态。
+
+4. 输出紧凑报告，必须包含：POST_URL: <完整URL>。
 `;
 
   // Write prompt to Mac via SSH heredoc
   execSync(`ssh ${MAC_USER}@${MAC_IP} "cat > ${tempTaskFile}"`, { input: taskPrompt });
 
-  // Run hermes chat on Mac
+  // Run hermes chat on Mac with generous timeout buffer to allow wrap-up and memory cleanup
   try {
     const output = execSync(
-      `ssh ${MAC_USER}@${MAC_IP} "export PATH=\\$HOME/.local/bin:\\$PATH; /Users/cailu/.hermes/hermes-agent/venv/bin/hermes chat --run-budget 360 -Q --query-file ${tempTaskFile} && rm -f ${tempTaskFile}"`,
-      { encoding: "utf8", timeout: 360_000 }
+      `ssh ${MAC_USER}@${MAC_IP} "export PATH=\\$HOME/.local/bin:\\$PATH; /Users/cailu/.hermes/hermes-agent/venv/bin/hermes chat --run-budget 300 -Q --query-file ${tempTaskFile} && rm -f ${tempTaskFile}"`,
+      { encoding: "utf8", timeout: 420_000 }
     );
     const match = output.match(/https:\/\/www\.reddit\.com\/r\/IndieRadar\/comments\/[a-zA-Z0-9_/-]+/);
     const url = match ? match[0] : undefined;
