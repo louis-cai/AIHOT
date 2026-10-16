@@ -85,55 +85,122 @@ Output strictly valid JSON with two fields:
   "body": "<Complete Reddit Markdown content>"
 }`;
 
-  const res = await fetch(BIFROST_URL, {
-    method: "POST",
-    headers: {
-      "Authorization": `Bearer ${key}`,
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify({
-      model: "tier1",
-      messages: [
-        { role: "system", content: systemPrompt },
-        { role: "user", content: `Please generate today's Reddit digest (${todayStr}) from these top signals:\n\n${promptInput}` },
-      ],
-      response_format: { type: "json_object" },
-      max_tokens: 4096,
-      temperature: 0.3,
-    }),
-  });
-
-  if (!res.ok) {
-    const errText = await res.text();
-    throw new Error(`Bifrost LLM request failed (${res.status}): ${errText}`);
-  }
-
-  const json = await res.json();
-  let content = json.choices[0]?.message?.content?.trim() || "";
-  // Strip markdown code fences if present
-  if (content.startsWith("```")) {
-    content = content.replace(/^```(?:json)?\n?/, "").replace(/\n?```$/, "").trim();
-  }
-  let parsed: any;
-  try {
-    parsed = JSON.parse(content);
-  } catch (err) {
-    // Fallback: extract title and body using regex
-    const titleMatch = content.match(/"title"\s*:\s*"((?:\\.|[^"\\])*)"/s);
-    const bodyMatch = content.match(/"body"\s*:\s*"((?:\\.|[^"\\])*)"/s);
-    if (titleMatch && bodyMatch) {
-      parsed = {
-        title: JSON.parse(`"${titleMatch[1]}"`),
-        body: JSON.parse(`"${bodyMatch[1]}"`),
-      };
-    } else {
-      throw err;
+  function cleanJsonString(str: string): string {
+    try {
+      return JSON.parse(`"${str}"`);
+    } catch {
+      return str
+        .replace(/\\"/g, '"')
+        .replace(/\\n/g, "\n")
+        .replace(/\\r/g, "\r")
+        .replace(/\\t/g, "\t")
+        .replace(/\\\\/g, "\\");
     }
   }
-  return {
-    title: parsed.title,
-    body: parsed.body,
-  };
+
+  function parseLlmOutput(content: string): { title: string; body: string } {
+    if (!content || !content.trim()) {
+      throw new Error("Empty content received from LLM");
+    }
+    let cleaned = content.trim();
+    if (cleaned.startsWith("```")) {
+      cleaned = cleaned.replace(/^```(?:json)?\n?/, "").replace(/\n?```$/, "").trim();
+    }
+    try {
+      const parsed = JSON.parse(cleaned);
+      if (parsed.title && parsed.body) {
+        return { title: String(parsed.title).trim(), body: String(parsed.body).trim() };
+      }
+    } catch {
+      // Proceed to fallback extraction
+    }
+
+    // Regex fallback: extract title
+    let title = "";
+    const titleMatch = cleaned.match(/"title"\s*:\s*"((?:\\.|[^"\\])*)"/s) || cleaned.match(/"title"\s*:\s*"([^"\n\r]+)/);
+    if (titleMatch) {
+      title = cleanJsonString(titleMatch[1]).trim();
+    }
+
+    // Regex fallback: extract body
+    let body = "";
+    const bodyMatch = cleaned.match(/"body"\s*:\s*"((?:\\.|[^"\\])*)"/s);
+    if (bodyMatch) {
+      body = cleanJsonString(bodyMatch[1]).trim();
+    } else {
+      // Truncated body match (no closing quote)
+      const truncMatch = cleaned.match(/"body"\s*:\s*"([\s\S]*)$/);
+      if (truncMatch) {
+        const raw = truncMatch[1].replace(/["}\s]+$/, "");
+        body = cleanJsonString(raw).trim();
+      }
+    }
+
+    if (title && body) {
+      return { title, body };
+    }
+    throw new Error(`Failed to parse or extract title and body from LLM output (len=${cleaned.length}): ${cleaned.slice(0, 200)}`);
+  }
+
+  // Model fallback chain: tier1 (attempt 1 & 2 with reasoning control) -> GLM/glm-4.7 (attempt 3)
+  const attempts = [
+    { model: "tier1", max_tokens: 8192, reasoning_effort: "low" },
+    { model: "tier1", max_tokens: 8192, reasoning_effort: "none" },
+    { model: "GLM/glm-4.7", max_tokens: 4096, reasoning_effort: undefined },
+  ];
+
+  let lastError: Error | null = null;
+  for (let i = 0; i < attempts.length; i++) {
+    const attempt = attempts[i];
+    try {
+      console.log(`[Reddit Daily] Calling LLM (attempt ${i + 1}/${attempts.length}, model: ${attempt.model})...`);
+      const payload: any = {
+        model: attempt.model,
+        messages: [
+          { role: "system", content: systemPrompt },
+          { role: "user", content: `Please generate today's Reddit digest (${todayStr}) from these top signals:\n\n${promptInput}` },
+        ],
+        response_format: { type: "json_object" },
+        max_tokens: attempt.max_tokens,
+        temperature: 0.3,
+      };
+      if (attempt.reasoning_effort) {
+        payload.reasoning_effort = attempt.reasoning_effort;
+      }
+
+      const res = await fetch(BIFROST_URL, {
+        method: "POST",
+        headers: {
+          "Authorization": `Bearer ${key}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify(payload),
+      });
+
+      if (!res.ok) {
+        const errText = await res.text();
+        throw new Error(`Bifrost LLM request failed (${res.status}): ${errText}`);
+      }
+
+      const json = await res.json();
+      const rawContent = json.choices[0]?.message?.content?.trim() || "";
+      const finishReason = json.choices[0]?.finish_reason;
+      if (!rawContent) {
+        throw new Error(`Empty response content from LLM (finish_reason: ${finishReason})`);
+      }
+
+      const post = parseLlmOutput(rawContent);
+      return post;
+    } catch (err: any) {
+      lastError = err;
+      console.warn(`[Reddit Daily] LLM attempt ${i + 1} failed: ${err.message}`);
+      if (i < attempts.length - 1) {
+        await new Promise((r) => setTimeout(r, 2000 * (i + 1)));
+      }
+    }
+  }
+
+  throw lastError || new Error("Failed to generate Reddit post after all retry attempts");
 }
 
 // 3. Dispatch to Mac Merrick via ego-browser
