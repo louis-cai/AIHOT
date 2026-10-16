@@ -26,8 +26,8 @@
 - [x] **X 双号自动化分发管道上线**：
   - 看板流水线交付 `x.ts` + `x-author.ts`（作者 X 账号追溯与置信度门禁），中文作者走个人号 `louis__cai` 第一人称点评、海外项目走品牌号 `@IndieRadarPro` 英文雷达播报；
   - 接入 Buffer 官方企业级白名单 GraphQL API (`api.buffer.com`)，彻底规避 X API v2 402 Paywall 与封号风险；
-  - 经 Kanban 三阶流水线 (`t_5767ebd9` Dev -> `t_c0b016ab` Review -> `t_63be5a87` Deploy) 严格测试与审判上线；
-  - 线上端到端冒烟测试全通：成功向品牌号 `@IndieRadarPro` 刊发首条实测推文 (`https://x.com/IndieRadarPro/status/2111063905015369826`)。
+  - **双号严格互斥硬锁**：任何项目有且仅有一个账号发送，数据库级排他校验 (`SELECT 1 FROM deliveries WHERE subject_id = ... AND target_key IN ('x-personal-content', 'x-brand-content')`)；中文高分项目个人主号发过后品牌号终生不发，绝不重复 @ 作者；
+  - 经 Kanban 三阶流水线 (`t_5767ebd9` -> `t_c0b016ab` -> `t_63be5a87`，以及 `t_ba7805f4` -> `t_4016307d` -> `t_2360e9aa`) 严格测试与审判上线，12/12 单元与冒烟测试全绿通过。
 - [x] **Telegram 讨论群与评论区**：已关联「Indie Radar 讨论群」，机器人设为管理员；并修复因自定义 inline button 抑制原生评论按钮的官方 API 冲突（commit `4930284`，移除 inline keyboard，正文嵌入直达链接，彻底恢复「Leave a comment」原生评论互动）。
 - [x] **TGStat 全球收录**：`@tg_analytics_bot` 已入驻管理员，开启全球数据档案。
 - [x] **Reddit 每日英文日报上线**：Cron `d457ce61ac13` 每天 21:30 (13:30 UTC) 自动抓取 Top 3 优质项目生成长文，调度 Merrick 发布至 `r/IndieRadar` 并自动 Approve 置顶。
