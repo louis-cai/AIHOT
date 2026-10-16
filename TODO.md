@@ -20,6 +20,7 @@
 - [x] **极客分享大频道投稿**：投稿至 Geekshare 官方审核 Bot (`@Geekshare_bot` · 6.5万粉)。
 - [x] **小众软件发现频道自荐**：按官方 7 段式模板在 meta.appinn.net 发布，过审后全网五端（@AppinnFeed、官网、公众号等）自动同步。
 - [x] **阮一峰《科技爱好者周刊》自荐**：成功提交 Issue 至 ruanyf/weekly (`https://github.com/ruanyf/weekly/issues/12393`)，等待周五排期挑选。
+- [x] **中国独立开发者项目列表收录 PR**：向 1c7/chinese-independent-developer (2.4万星) 成功提交 PR (`https://github.com/1c7/chinese-independent-developer/pull/1572`)，按 CONTRIBUTING 格式精准入库。
 - [x] **X (Twitter) 官方首发推文**：中英双语自荐推文已发出，确立官方背书阵地。
 - [x] **X 双号自动化分发管道上线**：看板流水线交付 `x.ts` + `x-author.ts`（作者 X 账号追溯与置信度门禁），中文作者走个人号 `louis__cai` 第一人称点评、海外项目走品牌号 `@IndieRadarPro` 英文雷达播报；个人号 OAuth 1.0a 永久凭证已验证 200；并修复 v2ex.com 误判 X handle 的正则缺陷（commit `bed5952`）。
 - [x] **Telegram 讨论群与评论区**：已关联「Indie Radar 讨论群」，机器人设为管理员；并修复因自定义 inline button 抑制原生评论按钮的官方 API 冲突（commit `4930284`，移除 inline keyboard，正文嵌入直达链接，彻底恢复「Leave a comment」原生评论互动）。
