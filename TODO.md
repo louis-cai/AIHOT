@@ -30,8 +30,8 @@
   - 线上端到端冒烟测试全通：成功向品牌号 `@IndieRadarPro` 刊发首条实测推文 (`https://x.com/IndieRadarPro/status/2111063905015369826`)。
 - [x] **Telegram 讨论群与评论区**：已关联「Indie Radar 讨论群」，机器人设为管理员；并修复因自定义 inline button 抑制原生评论按钮的官方 API 冲突（commit `4930284`，移除 inline keyboard，正文嵌入直达链接，彻底恢复「Leave a comment」原生评论互动）。
 - [x] **TGStat 全球收录**：`@tg_analytics_bot` 已入驻管理员，开启全球数据档案。
-- [x] **GitHub 每日同步仓库**：建立公开仓库 `louis-cai/daily-indie-radar`，完成历史 8 天归档与今日精选同步，顶部悬挂 TG Badge 导流徽章，Cron `cb7bf63166c3` 每晚 22:00 自动更新。
-- [ ] **Reddit 每日英文日报**（进行中）：Cron `1da16f69f07f` 每天 21:30 自动抓取高分信号并调度 Merrick 发布至 `r/IndieRadar` 并自动 Approve。
+- [x] **Reddit 每日英文日报上线**：Cron `d457ce61ac13` 每天 21:30 (13:30 UTC) 自动抓取 Top 3 优质项目生成长文，调度 Merrick 发布至 `r/IndieRadar` 并自动 Approve 置顶。
+- [x] **GitHub 每日同步归档上线**：Cron `acc998ac755a` 每天 22:00 (14:00 UTC) 自动归档同步至 `louis-cai/daily-indie-radar`。
 
 ---
 
