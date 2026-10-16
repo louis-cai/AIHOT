@@ -18,6 +18,7 @@
 - [x] **NodeSeek 首发帖落地**：在 Dev 节点发布 0 外链技术折腾贴 ([post-983302-1](https://www.nodeseek.com/post-983302-1))，首波转化 3 位高质量订阅。
 - [x] **大频道投稿借流**：精选 `ps2-web-recomp` 投稿至 Newlearner 官方审核 Bot (`@newlearner_pm_bot`)。
 - [x] **极客分享大频道投稿**：投稿至 Geekshare 官方审核 Bot (`@Geekshare_bot` · 6.5万粉)。
+- [x] **Widget频道与乐趣频道投稿**：精选 Vonode 投稿至 `@WidgetPlusBot` (10.4万粉)；按官方规范精简版投稿 Cloudflare 成果至 `@kejiqubot` (3.66万粉)。
 - [x] **小众软件发现频道自荐**：按官方 7 段式模板在 meta.appinn.net 发布，过审后全网五端（@AppinnFeed、官网、公众号等）自动同步。
 - [x] **阮一峰《科技爱好者周刊》自荐**：成功提交 Issue 至 ruanyf/weekly (`https://github.com/ruanyf/weekly/issues/12393`)，等待周五排期挑选。
 - [x] **中国独立开发者项目列表收录 PR**：向 1c7/chinese-independent-developer (2.4万星) 成功提交 PR (`https://github.com/1c7/chinese-independent-developer/pull/1572`)，按 CONTRIBUTING 格式精准入库。
