@@ -23,6 +23,10 @@ import {
   sendXPost,
   recordXDelivery,
   ensureXNotifyTargets,
+  BUFFER_TOKEN_PATH,
+  BUFFER_API_URL,
+  BUFFER_CHANNELS,
+  postTweetViaBuffer,
 } from "@aihot/backend/notify/x";
 
 test("Language detection: correctly detects Chinese content across sources and heuristics", () => {
@@ -306,6 +310,7 @@ test("Credentials handling: gracefully handles missing or incomplete credentials
     summary: "Test summary",
     personalCredentialsPath: nonExistentPath,
     brandCredentialsPath: nonExistentPath,
+    bufferTokenPath: nonExistentPath,
   });
 
   assert.deepEqual(sendMissingResult, {
@@ -354,6 +359,7 @@ test("External calls: mock Twitter API v2 receives authenticated tweet post succ
     credsPath,
     JSON.stringify({ bearer_token: "test_mock_bearer_token_xyz" })
   );
+  const absentBufferPath = join(tempDir, "absent_buffer_token.txt");
 
   try {
     const postRes = await sendXPost({
@@ -366,6 +372,7 @@ test("External calls: mock Twitter API v2 receives authenticated tweet post succ
       personalCredentialsPath: credsPath,
       brandCredentialsPath: credsPath,
       apiEndpoint: mockApiUrl,
+      bufferTokenPath: absentBufferPath,
     });
 
     assert.equal(postRes.ok, true, "sendXPost must succeed with mock API");
@@ -441,4 +448,235 @@ test("Database side-effects: verify atomic delivery and target recording", async
   assert.equal(skippedDeliveryQuery.params[0], "x-brand-content");
   assert.equal(skippedDeliveryQuery.params[1], "art_db_2");
   assert.equal(skippedDeliveryQuery.params[3], "skipped");
+});
+
+test("Buffer GraphQL integration: postTweetViaBuffer sends valid GraphQL with Bearer token, correct channelId, mode: shareNow, and parses PostActionSuccess", async () => {
+  let receivedAuth = "";
+  let receivedContentType = "";
+  let receivedBody: any = null;
+
+  const server = http.createServer((req, res) => {
+    receivedAuth = req.headers.authorization ?? "";
+    receivedContentType = req.headers["content-type"] ?? "";
+    let data = "";
+    req.on("data", (chunk) => {
+      data += chunk;
+    });
+    req.on("end", () => {
+      receivedBody = JSON.parse(data);
+      res.writeHead(200, { "Content-Type": "application/json" });
+      res.end(
+        JSON.stringify({
+          data: {
+            createPost: {
+              __typename: "PostActionSuccess",
+              post: {
+                id: "buf_post_success_123",
+                status: "published",
+                text: receivedBody?.variables?.input?.text ?? "",
+              },
+            },
+          },
+        })
+      );
+    });
+  });
+
+  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", () => resolve()));
+  const { port } = server.address() as { port: number };
+  const mockBufferUrl = `http://127.0.0.1:${port}/graphql`;
+
+  try {
+    const result = await postTweetViaBuffer({
+      channelId: BUFFER_CHANNELS.personal,
+      text: "Test post via Buffer GraphQL",
+      token: "test_buffer_token_xyz",
+      apiEndpoint: mockBufferUrl,
+    });
+
+    assert.equal(result.ok, true, "postTweetViaBuffer must succeed with PostActionSuccess");
+    assert.equal(result.tweetId, "buf_post_success_123");
+    assert.equal(result.status, 200);
+
+    assert.equal(receivedAuth, "Bearer test_buffer_token_xyz");
+    assert.equal(receivedContentType, "application/json");
+
+    assert.ok(receivedBody.query.includes("mutation CreatePost($input: CreatePostInput!)"));
+    assert.ok(receivedBody.query.includes("PostActionSuccess"));
+    assert.ok(receivedBody.query.includes("LimitReachedError"));
+
+    assert.equal(receivedBody.variables.input.channelId, BUFFER_CHANNELS.personal);
+    assert.equal(receivedBody.variables.input.text, "Test post via Buffer GraphQL");
+    assert.equal(receivedBody.variables.input.mode, "shareNow");
+    assert.equal(receivedBody.variables.input.schedulingType, "automatic");
+    assert.equal(receivedBody.variables.input.needsApproval, false);
+    assert.deepEqual(receivedBody.variables.input.assets, []);
+  } finally {
+    server.closeAllConnections();
+    await new Promise<void>((resolve) => server.close(() => resolve()));
+  }
+});
+
+test("Buffer error handling: handles LimitReachedError, non-200 HTTP, and GraphQL errors gracefully", async () => {
+  let responseMode: "limit_reached" | "http_500" | "graphql_error" = "limit_reached";
+
+  const server = http.createServer((req, res) => {
+    let data = "";
+    req.on("data", (chunk) => {
+      data += chunk;
+    });
+    req.on("end", () => {
+      if (responseMode === "limit_reached") {
+        res.writeHead(200, { "Content-Type": "application/json" });
+        res.end(
+          JSON.stringify({
+            data: {
+              createPost: {
+                __typename: "LimitReachedError",
+                message: "Daily post limit reached for this channel.",
+              },
+            },
+          })
+        );
+      } else if (responseMode === "http_500") {
+        res.writeHead(500, { "Content-Type": "text/plain" });
+        res.end("Internal Buffer Gateway Error");
+      } else if (responseMode === "graphql_error") {
+        res.writeHead(200, { "Content-Type": "application/json" });
+        res.end(
+          JSON.stringify({
+            errors: [{ message: "Unauthorized token scope" }],
+          })
+        );
+      }
+    });
+  });
+
+  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", () => resolve()));
+  const { port } = server.address() as { port: number };
+  const mockBufferUrl = `http://127.0.0.1:${port}/graphql`;
+
+  try {
+    // 1. LimitReachedError
+    responseMode = "limit_reached";
+    const limitRes = await postTweetViaBuffer({
+      channelId: BUFFER_CHANNELS.brand,
+      text: "Limit test",
+      token: "tok_123",
+      apiEndpoint: mockBufferUrl,
+    });
+    assert.equal(limitRes.ok, false);
+    assert.equal(limitRes.status, 200);
+    assert.equal(limitRes.error, "Daily post limit reached for this channel.");
+
+    // 2. HTTP 500 error
+    responseMode = "http_500";
+    const http500Res = await postTweetViaBuffer({
+      channelId: BUFFER_CHANNELS.brand,
+      text: "500 test",
+      token: "tok_123",
+      apiEndpoint: mockBufferUrl,
+    });
+    assert.equal(http500Res.ok, false);
+    assert.equal(http500Res.status, 500);
+    assert.equal(http500Res.error, "Internal Buffer Gateway Error");
+
+    // 3. GraphQL errors
+    responseMode = "graphql_error";
+    const gqlErrRes = await postTweetViaBuffer({
+      channelId: BUFFER_CHANNELS.brand,
+      text: "gql error test",
+      token: "tok_123",
+      apiEndpoint: mockBufferUrl,
+    });
+    assert.equal(gqlErrRes.ok, false);
+    assert.equal(gqlErrRes.status, 200);
+    assert.equal(gqlErrRes.error, "Unauthorized token scope");
+  } finally {
+    server.closeAllConnections();
+    await new Promise<void>((resolve) => server.close(() => resolve()));
+  }
+});
+
+test("Buffer routing via sendXPost: prioritizes Buffer and routes personal vs brand channels correctly", async () => {
+  let lastChannelId = "";
+  let lastText = "";
+
+  const server = http.createServer((req, res) => {
+    let data = "";
+    req.on("data", (chunk) => {
+      data += chunk;
+    });
+    req.on("end", () => {
+      const parsed = JSON.parse(data);
+      lastChannelId = parsed?.variables?.input?.channelId ?? "";
+      lastText = parsed?.variables?.input?.text ?? "";
+      const isPersonal = lastChannelId === BUFFER_CHANNELS.personal;
+      res.writeHead(200, { "Content-Type": "application/json" });
+      res.end(
+        JSON.stringify({
+          data: {
+            createPost: {
+              __typename: "PostActionSuccess",
+              post: {
+                id: isPersonal ? "buf_personal_999" : "buf_brand_888",
+                status: "published",
+                text: lastText,
+              },
+            },
+          },
+        })
+      );
+    });
+  });
+
+  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", () => resolve()));
+  const { port } = server.address() as { port: number };
+  const mockBufferUrl = `http://127.0.0.1:${port}/graphql`;
+
+  const tempDir = mkdtempSync(join(tmpdir(), "x-buf-test-"));
+  const bufferTokenFile = join(tempDir, "buffer_token.txt");
+  writeFileSync(bufferTokenFile, "test_buffer_api_token_val\n");
+
+  try {
+    // 1. Personal routing
+    const personalPostRes = await sendXPost({
+      articleId: "art_buf_personal",
+      title: "极简独立开发者工具",
+      summary: "【这是什么】一个出海开发者的实用利器",
+      reason: "切准出海开发者痛点",
+      sourceName: "V2EX",
+      author: "@louis__cai",
+      bufferTokenPath: bufferTokenFile,
+      bufferApiEndpoint: mockBufferUrl,
+    });
+
+    assert.equal(personalPostRes.ok, true);
+    assert.equal(personalPostRes.targetKey, "x-personal-content");
+    assert.equal(personalPostRes.tweetId, "buf_personal_999");
+    assert.equal(lastChannelId, BUFFER_CHANNELS.personal);
+    assert.ok(personalPostRes.tweetText.includes("作者 @louis__cai"));
+
+    // 2. Brand routing
+    const brandPostRes = await sendXPost({
+      articleId: "art_buf_brand",
+      title: "Indie Radar Global Utility",
+      summary: "Global intelligence feed for indie hackers",
+      reason: "Useful market data",
+      sourceName: "Product Hunt",
+      language: "en",
+      bufferTokenPath: bufferTokenFile,
+      bufferApiEndpoint: mockBufferUrl,
+    });
+
+    assert.equal(brandPostRes.ok, true);
+    assert.equal(brandPostRes.targetKey, "x-brand-content");
+    assert.equal(brandPostRes.tweetId, "buf_brand_888");
+    assert.equal(lastChannelId, BUFFER_CHANNELS.brand);
+    assert.ok(brandPostRes.tweetText.includes("🚨 [Indie Radar]"));
+  } finally {
+    server.closeAllConnections();
+    await new Promise<void>((resolve) => server.close(() => resolve()));
+    rmSync(tempDir, { recursive: true, force: true });
+  }
 });

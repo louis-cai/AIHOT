@@ -10,6 +10,17 @@ export const X_CREDENTIALS_PATHS = {
   brand: "/home/louis/.keys/x_brand_token.json",
 };
 
+// Buffer (official, platform-certified X enterprise partner) integration.
+// Twitter API v2 direct posting returns HTTP 402 (credits depleted) since X
+// discontinued the free posting tier; Buffer's free plan publishes to up to
+// 3 connected channels with zero X API credits and zero ban risk.
+export const BUFFER_TOKEN_PATH = "/home/louis/.keys/buffer_api_token";
+export const BUFFER_API_URL = "https://api.buffer.com";
+export const BUFFER_CHANNELS = {
+  personal: "6ad20d65778b240e2f28334d", // @louis__cai
+  brand: "6879c1d3459a7d1cfbdb29ed", // @IndieRadarPro
+};
+
 export interface XCredentials {
   bearer_token?: string;
   api_key?: string;
@@ -33,6 +44,8 @@ export interface SendXPostOptions extends XAuthorMetadata {
   personalCredentialsPath?: string;
   brandCredentialsPath?: string;
   apiEndpoint?: string;
+  bufferTokenPath?: string;
+  bufferApiEndpoint?: string;
 }
 
 export interface XPostResult {
@@ -185,6 +198,102 @@ export function formatBrandTweet(opts: {
   }
 
   return tweet;
+}
+
+/**
+ * Loads Buffer API bearer token from a text file.
+ * Returns null gracefully if absent or empty.
+ */
+export function loadBufferToken(path: string = BUFFER_TOKEN_PATH): string | null {
+  try {
+    if (!existsSync(path)) {
+      return null;
+    }
+    const raw = readFileSync(path, "utf8").trim();
+    return raw || null;
+  } catch {
+    return null;
+  }
+}
+
+export const BUFFER_CREATE_POST_MUTATION = `mutation CreatePost($input: CreatePostInput!) {
+  createPost(input: $input) {
+    __typename
+    ... on PostActionSuccess {
+      post {
+        id
+        status
+        text
+      }
+    }
+    ... on LimitReachedError { message }
+    ... on InvalidInputError { message }
+    ... on RestProxyError { message }
+    ... on UnauthorizedError { message }
+    ... on UnexpectedError { message }
+  }
+}`;
+
+/**
+ * Posts tweet text via Buffer GraphQL API.
+ * Uses official enterprise partner integration to publish immediately (shareNow)
+ * without consuming pay-per-use X/Twitter API credits.
+ */
+export async function postTweetViaBuffer(opts: {
+  channelId: string;
+  text: string;
+  token: string;
+  apiEndpoint?: string;
+}): Promise<{ ok: boolean; tweetId?: string; error?: string; status?: number }> {
+  try {
+    const endpoint = opts.apiEndpoint ?? BUFFER_API_URL;
+    const res = await fetch(endpoint, {
+      method: "POST",
+      headers: {
+        "Authorization": `Bearer ${opts.token}`,
+        "Content-Type": "application/json",
+        "User-Agent": "IndieRadar/1.0",
+      },
+      body: JSON.stringify({
+        query: BUFFER_CREATE_POST_MUTATION,
+        variables: {
+          input: {
+            channelId: opts.channelId,
+            text: opts.text,
+            mode: "shareNow",
+            schedulingType: "automatic",
+            needsApproval: false,
+            assets: [],
+          },
+        },
+      }),
+    });
+
+    if (res.status !== 200) {
+      const errorText = await res.text();
+      return { ok: false, status: res.status, error: errorText };
+    }
+
+    const data = (await res.json()) as any;
+    if (data.errors && Array.isArray(data.errors) && data.errors.length > 0) {
+      const errorMsg = data.errors.map((e: any) => e.message || JSON.stringify(e)).join("; ");
+      return { ok: false, status: res.status, error: errorMsg };
+    }
+
+    const createPost = data?.data?.createPost;
+    if (!createPost) {
+      return { ok: false, status: res.status, error: "Empty createPost response" };
+    }
+
+    if (createPost.__typename === "PostActionSuccess" && createPost.post) {
+      return { ok: true, tweetId: createPost.post.id, status: res.status };
+    }
+
+    const errorMessage = createPost.message || `Buffer error: ${createPost.__typename}`;
+    return { ok: false, status: res.status, error: errorMessage };
+  } catch (err: any) {
+    return { ok: false, error: err?.message || String(err) };
+  }
 }
 
 /**
@@ -395,10 +504,6 @@ export async function sendXPost(opts: SendXPostOptions): Promise<XPostResult> {
   const oneLine = opts.oneLine || extractOneLine(opts.summary || opts.title);
   const insight = opts.insight || cleanInsight(opts.reason || opts.summary || "");
 
-  const credsPath = isPersonal
-    ? (opts.personalCredentialsPath ?? X_CREDENTIALS_PATHS.personal)
-    : (opts.brandCredentialsPath ?? X_CREDENTIALS_PATHS.brand);
-
   const tweetText = isPersonal
     ? formatPersonalTweet({
         title: opts.title,
@@ -413,6 +518,46 @@ export async function sendXPost(opts: SendXPostOptions): Promise<XPostResult> {
         xHandle: authorInfo.xHandle,
         articleId: opts.articleId,
       });
+
+  // Prioritize official Buffer API partner integration when buffer token exists
+  const bufferTokenPath = opts.bufferTokenPath ?? BUFFER_TOKEN_PATH;
+  const bufferToken = loadBufferToken(bufferTokenPath);
+
+  if (bufferToken) {
+    const channelId = targetKey === "x-personal-content"
+      ? BUFFER_CHANNELS.personal
+      : BUFFER_CHANNELS.brand;
+
+    const bufferRes = await postTweetViaBuffer({
+      channelId,
+      text: tweetText,
+      token: bufferToken,
+      apiEndpoint: opts.bufferApiEndpoint,
+    });
+
+    if (bufferRes.ok) {
+      return {
+        ok: true,
+        tweetId: bufferRes.tweetId,
+        targetKey,
+        tweetText,
+        status: bufferRes.status,
+      };
+    }
+
+    return {
+      ok: false,
+      error: bufferRes.error,
+      status: bufferRes.status,
+      targetKey,
+      tweetText,
+    };
+  }
+
+  // Fallback to X API when Buffer token is absent
+  const credsPath = isPersonal
+    ? (opts.personalCredentialsPath ?? X_CREDENTIALS_PATHS.personal)
+    : (opts.brandCredentialsPath ?? X_CREDENTIALS_PATHS.brand);
 
   const creds = loadXCredentials(credsPath);
   if (!creds) {
