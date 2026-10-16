@@ -23,11 +23,13 @@ import {
   sendXPost,
   recordXDelivery,
   ensureXNotifyTargets,
+  isXArticleAlreadySent,
   BUFFER_TOKEN_PATH,
   BUFFER_API_URL,
   BUFFER_CHANNELS,
   postTweetViaBuffer,
 } from "@aihot/backend/notify/x";
+import { mirrorToX } from "@aihot/backend/notify/selected";
 
 test("Language detection: correctly detects Chinese content across sources and heuristics", () => {
   // 1. Source is V2EX
@@ -680,3 +682,112 @@ test("Buffer routing via sendXPost: prioritizes Buffer and routes personal vs br
     rmSync(tempDir, { recursive: true, force: true });
   }
 });
+
+test("Mutual exclusion: personal and brand X accounts are strictly mutually exclusive", async () => {
+  // Scenario 1: deliveries already has a 'sent' record for subject_id = 123 on x-personal-content
+  // Attempting to send for x-brand-content must be skipped.
+  const personalSentDb: any = (strings: TemplateStringsArray, ...values: any[]) => {
+    const q = strings.join("?");
+    if (
+      q.includes("SELECT 1 FROM deliveries") &&
+      q.includes("target_key IN ('x-personal-content', 'x-brand-content')") &&
+      q.includes("status = 'sent'")
+    ) {
+      const subjectId = values[0];
+      if (subjectId === "123") {
+        return Promise.resolve([{ exists: 1 }]);
+      }
+    }
+    return Promise.resolve([]);
+  };
+
+  // Direct helper verification
+  assert.equal(await isXArticleAlreadySent("123", personalSentDb), true);
+  assert.equal(await isXArticleAlreadySent("456", personalSentDb), false);
+
+  // 1a. Via sendXPost: English product targeting x-brand-content
+  const brandAttemptRes = await sendXPost({
+    articleId: "123",
+    title: "Awesome Dev Tool",
+    summary: "High performance dev tool",
+    sourceName: "Product Hunt",
+    language: "en",
+    db: personalSentDb,
+  });
+  assert.equal(brandAttemptRes.ok, false);
+  assert.equal(brandAttemptRes.skipped, true);
+  assert.equal(brandAttemptRes.targetKey, "x-brand-content");
+  assert.equal(brandAttemptRes.reason, "already_sent_x_mutual_exclusion");
+
+  // 1b. Via mirrorToX: English product targeting x-brand-content
+  const brandMirrorRes = await mirrorToX(
+    {
+      title: "Awesome Dev Tool",
+      summary: "High performance dev tool",
+      source_name: "Product Hunt",
+      language: "en",
+    },
+    "123",
+    "selected:article:123",
+    personalSentDb
+  );
+  assert.deepEqual(brandMirrorRes, {
+    ok: false,
+    skipped: true,
+    reason: "already_sent_x_mutual_exclusion",
+  });
+
+  // Scenario 2: deliveries already has a 'sent' record for subject_id = 123 on x-brand-content
+  // Attempting to send for x-personal-content must be skipped.
+  const brandSentDb: any = (strings: TemplateStringsArray, ...values: any[]) => {
+    const q = strings.join("?");
+    if (
+      q.includes("SELECT 1 FROM deliveries") &&
+      q.includes("target_key IN ('x-personal-content', 'x-brand-content')") &&
+      q.includes("status = 'sent'")
+    ) {
+      const subjectId = values[0];
+      if (subjectId === "123") {
+        return Promise.resolve([{ exists: 1 }]);
+      }
+    }
+    return Promise.resolve([]);
+  };
+
+  // Direct helper verification
+  assert.equal(await isXArticleAlreadySent("123", brandSentDb), true);
+  assert.equal(await isXArticleAlreadySent("789", brandSentDb), false);
+
+  // 2a. Via sendXPost: Chinese product with author handle targeting x-personal-content
+  const personalAttemptRes = await sendXPost({
+    articleId: "123",
+    title: "出海利器",
+    summary: "独立开发者的出海情报工具",
+    sourceName: "V2EX",
+    author: "@louis__cai",
+    db: brandSentDb,
+  });
+  assert.equal(personalAttemptRes.ok, false);
+  assert.equal(personalAttemptRes.skipped, true);
+  assert.equal(personalAttemptRes.targetKey, "x-personal-content");
+  assert.equal(personalAttemptRes.reason, "already_sent_x_mutual_exclusion");
+
+  // 2b. Via mirrorToX: Chinese product with author handle targeting x-personal-content
+  const personalMirrorRes = await mirrorToX(
+    {
+      title: "出海利器",
+      summary: "独立开发者的出海情报工具",
+      source_name: "V2EX",
+      author: "@louis__cai",
+    },
+    "123",
+    "selected:article:123",
+    brandSentDb
+  );
+  assert.deepEqual(personalMirrorRes, {
+    ok: false,
+    skipped: true,
+    reason: "already_sent_x_mutual_exclusion",
+  });
+});
+

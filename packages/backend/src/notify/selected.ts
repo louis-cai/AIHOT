@@ -179,50 +179,7 @@ export async function pushSelected(articleId: string, now = new Date()): Promise
 
             // Also mirror to X (dual-account distribution pipeline)
             try {
-              const authorInfo = detectXAuthor({
-                author: r.author,
-                url: r.url,
-                title: r.title,
-                summary: r.summary,
-                source_name: r.source_name,
-                language: r.language,
-              });
-              const xTargetKey = authorInfo.isChinese && authorInfo.xHandle && authorInfo.confidence === "high"
-                ? "x-personal-content"
-                : "x-brand-content";
-              const xDedupe = `${xTargetKey}:${dedupeKey}`;
-              const [existingX] = await sql`SELECT 1 FROM deliveries WHERE dedupe_key = ${xDedupe}`;
-              if (!existingX) {
-                const xRes = await sendXPost({
-                  articleId,
-                  title: r.title,
-                  summary: r.summary,
-                  reason: r.reason,
-                  author: r.author,
-                  url: r.url,
-                  sourceName: r.source_name,
-                  language: r.language,
-                  bodyText: r.body_text,
-                });
-                if (xRes.ok) {
-                  await ensureXNotifyTargets();
-                  await sql`
-                    INSERT INTO deliveries (target_key, subject_kind, subject_id, dedupe_key, status, sent_at)
-                    VALUES (${xRes.targetKey}, 'selected', ${articleId}, ${xDedupe}, 'sent', now())
-                    ON CONFLICT (target_key, dedupe_key) DO NOTHING
-                  `;
-                  console.log(`[X Post] Pushed selected article ${articleId} to ${xRes.targetKey} (tweet: ${xRes.tweetId})`);
-                } else {
-                  const status = xRes.skipped ? "skipped" : "failed";
-                  await ensureXNotifyTargets();
-                  await sql`
-                    INSERT INTO deliveries (target_key, subject_kind, subject_id, dedupe_key, status, response)
-                    VALUES (${xRes.targetKey}, 'selected', ${articleId}, ${xDedupe}, ${status}, ${xRes.reason ?? xRes.error ?? null})
-                    ON CONFLICT (target_key, dedupe_key) DO NOTHING
-                  `;
-                  console.log(`[X Post] ${status} for ${articleId} (${xRes.targetKey}): ${xRes.reason ?? xRes.error}`);
-                }
-              }
+              await mirrorToX(r, articleId, dedupeKey);
             } catch (xErr) {
               console.error(`[X Post] Error pushing ${articleId}:`, xErr);
             }
@@ -235,4 +192,83 @@ export async function pushSelected(articleId: string, now = new Date()): Promise
   }
 
   return { status: targets.some((t) => t.status === "sent") ? "pushed" : "skipped", targets, reason: targets.length ? undefined : "no new target" };
+}
+
+/**
+ * Mirrors a selected article to X (Twitter) enforcing strict mutual exclusion
+ * between personal (@louis__cai) and brand (@IndieRadarPro) channels.
+ */
+export async function mirrorToX(
+  r: {
+    title: string;
+    summary?: string | null;
+    reason?: string | null;
+    author?: string | null;
+    url?: string | null;
+    source_name?: string | null;
+    language?: string | null;
+    body_text?: string | null;
+  },
+  articleId: string,
+  dedupeKey: string,
+  db: any = sql
+): Promise<{ ok: boolean; skipped?: boolean; targetKey?: string; reason?: string } | void> {
+  const [alreadySentX] = await db`
+    SELECT 1 FROM deliveries
+    WHERE subject_id = ${articleId}
+      AND target_key IN ('x-personal-content', 'x-brand-content')
+      AND status = 'sent'
+  `;
+  if (alreadySentX) {
+    console.log(`[X Post] Article ${articleId} was already sent by an X channel. Skipping to enforce strict mutual exclusion.`);
+    return { ok: false, skipped: true, reason: "already_sent_x_mutual_exclusion" };
+  }
+
+  const authorInfo = detectXAuthor({
+    author: r.author,
+    url: r.url,
+    title: r.title,
+    summary: r.summary,
+    source_name: r.source_name,
+    language: r.language,
+  });
+  const xTargetKey = authorInfo.isChinese && authorInfo.xHandle && authorInfo.confidence === "high"
+    ? "x-personal-content"
+    : "x-brand-content";
+  const xDedupe = `${xTargetKey}:${dedupeKey}`;
+  const [existingX] = await db`SELECT 1 FROM deliveries WHERE dedupe_key = ${xDedupe}`;
+  if (!existingX) {
+    const xRes = await sendXPost({
+      articleId,
+      title: r.title,
+      summary: r.summary,
+      reason: r.reason,
+      author: r.author,
+      url: r.url,
+      sourceName: r.source_name,
+      language: r.language,
+      bodyText: r.body_text,
+      db,
+    });
+    if (xRes.ok) {
+      await ensureXNotifyTargets(db);
+      await db`
+        INSERT INTO deliveries (target_key, subject_kind, subject_id, dedupe_key, status, sent_at)
+        VALUES (${xRes.targetKey}, 'selected', ${articleId}, ${xDedupe}, 'sent', now())
+        ON CONFLICT (target_key, dedupe_key) DO NOTHING
+      `;
+      console.log(`[X Post] Pushed selected article ${articleId} to ${xRes.targetKey} (tweet: ${xRes.tweetId})`);
+      return { ok: true, targetKey: xRes.targetKey };
+    } else {
+      const status = xRes.skipped ? "skipped" : "failed";
+      await ensureXNotifyTargets(db);
+      await db`
+        INSERT INTO deliveries (target_key, subject_kind, subject_id, dedupe_key, status, response)
+        VALUES (${xRes.targetKey}, 'selected', ${articleId}, ${xDedupe}, ${status}, ${xRes.reason ?? xRes.error ?? null})
+        ON CONFLICT (target_key, dedupe_key) DO NOTHING
+      `;
+      console.log(`[X Post] ${status} for ${articleId} (${xRes.targetKey}): ${xRes.reason ?? xRes.error}`);
+      return { ok: false, skipped: xRes.skipped, reason: xRes.reason ?? xRes.error, targetKey: xRes.targetKey };
+    }
+  }
 }

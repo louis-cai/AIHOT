@@ -46,6 +46,7 @@ export interface SendXPostOptions extends XAuthorMetadata {
   apiEndpoint?: string;
   bufferTokenPath?: string;
   bufferApiEndpoint?: string;
+  db?: any;
 }
 
 export interface XPostResult {
@@ -485,6 +486,24 @@ export async function recordXDelivery(
 }
 
 /**
+ * Checks whether an article was already successfully sent by any X channel (personal or brand).
+ * Enforces strict mutual exclusion between personal and brand accounts.
+ */
+export async function isXArticleAlreadySent(articleId: string, db: any = sql): Promise<boolean> {
+  const [alreadySentX] = await db`
+    SELECT 1 FROM deliveries
+    WHERE subject_id = ${articleId}
+      AND target_key IN ('x-personal-content', 'x-brand-content')
+      AND status = 'sent'
+  `;
+  if (alreadySentX) {
+    console.log(`[X Post] Article ${articleId} was already sent by an X channel. Skipping to enforce strict mutual exclusion.`);
+    return true;
+  }
+  return false;
+}
+
+/**
  * Dispatches an X post to either Target A (Personal) or Target B (Brand).
  */
 export async function sendXPost(opts: SendXPostOptions): Promise<XPostResult> {
@@ -500,6 +519,20 @@ export async function sendXPost(opts: SendXPostOptions): Promise<XPostResult> {
 
   const isPersonal = authorInfo.isChinese && Boolean(authorInfo.xHandle) && authorInfo.confidence === "high";
   const targetKey: "x-personal-content" | "x-brand-content" = isPersonal ? "x-personal-content" : "x-brand-content";
+
+  // Check strict mutual exclusion if db connection is provided
+  if (opts.db) {
+    const alreadySent = await isXArticleAlreadySent(opts.articleId, opts.db);
+    if (alreadySent) {
+      return {
+        ok: false,
+        skipped: true,
+        reason: "already_sent_x_mutual_exclusion",
+        targetKey,
+        tweetText: "",
+      };
+    }
+  }
 
   const oneLine = opts.oneLine || extractOneLine(opts.summary || opts.title);
   const insight = opts.insight || cleanInsight(opts.reason || opts.summary || "");
