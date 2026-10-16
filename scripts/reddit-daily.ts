@@ -98,6 +98,7 @@ Output strictly valid JSON with two fields:
         { role: "user", content: `Please generate today's Reddit digest (${todayStr}) from these top signals:\n\n${promptInput}` },
       ],
       response_format: { type: "json_object" },
+      max_tokens: 4096,
       temperature: 0.3,
     }),
   });
@@ -113,7 +114,22 @@ Output strictly valid JSON with two fields:
   if (content.startsWith("```")) {
     content = content.replace(/^```(?:json)?\n?/, "").replace(/\n?```$/, "").trim();
   }
-  const parsed = JSON.parse(content);
+  let parsed: any;
+  try {
+    parsed = JSON.parse(content);
+  } catch (err) {
+    // Fallback: extract title and body using regex
+    const titleMatch = content.match(/"title"\s*:\s*"((?:\\.|[^"\\])*)"/s);
+    const bodyMatch = content.match(/"body"\s*:\s*"((?:\\.|[^"\\])*)"/s);
+    if (titleMatch && bodyMatch) {
+      parsed = {
+        title: JSON.parse(`"${titleMatch[1]}"`),
+        body: JSON.parse(`"${bodyMatch[1]}"`),
+      };
+    } else {
+      throw err;
+    }
+  }
   return {
     title: parsed.title,
     body: parsed.body,
