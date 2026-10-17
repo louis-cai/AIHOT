@@ -36,7 +36,11 @@
 ---
 
 ## 阶段三：长青被动流量构建（执行中）
-- [x] **全站流量统计上线**：通过看板流水线（Hacker Dev → vps-judge Review → Hacker Deploy）注入 Cloudflare Web Analytics 探针，全站（含 404/SSR）已跑通，CF 控制台实时可查访客数与 Referrer。
+- [x] **全站社区矩阵与导流闭环上线**：
+  - 在 `site/site.ts` 注入 Telegram、Discord、Reddit、GitHub 官方社区配置；
+  - 桌面端侧边栏（Sidebar）底部嵌入「关注我们」矩阵图标；
+  - 移动端「我的」（`/more`）新增「关注与社区」入口，关于页（`/about`）新增官方社区卡片；
+  - 经看板流水线 (`t_15893a1e` -> `t_068cb587` -> `t_31faed0c`) 部署上线并实测 HTTP 200。
 - [x] **GitHub 每日同步仓库上线**：https://github.com/louis-cai/daily-indie-radar
 - [ ] **NodeSeek 帖子维护与互动**：适时在帖子里挑选回复进行互动，利用“最新回复置顶”机制重新占领首页。
 - [ ] **申请 NodeSeek「频道主」蓝标**：攒够一定鸡腿和活跃度后，按版规申请官方认证蓝标，提升论坛公信力。
