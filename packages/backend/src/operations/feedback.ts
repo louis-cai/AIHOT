@@ -10,6 +10,7 @@ import { config, credential } from "../config.ts";
 import { sql } from "../db.ts";
 import { serverModules } from "../modules.ts";
 import { feishuInternalEnabled, forwardFeedbackToFeishu } from "../notify/feishu.ts";
+import { sendFeedbackToDiscord } from "../notify/feedback-discord.ts";
 
 export class FeedbackRejected extends Error {
   readonly status: number;
@@ -95,6 +96,13 @@ export async function submitFeedback(input: FeedbackInput): Promise<{ id: number
     VALUES (${content}, ${email}, ${pageUrl}, ${screenshotKey}, ${source}, 'pending') RETURNING id`;
   const id = row!.id;
   void forwardFeedbackToFeishu(id).catch(() => {});
+  void sendFeedbackToDiscord({
+    id,
+    content,
+    email,
+    page_url: pageUrl,
+    created_at: new Date(),
+  }).catch((e) => console.error("[Feedback Discord] Forward error:", e));
   return { id };
 }
 
