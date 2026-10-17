@@ -67,6 +67,14 @@ export const SITE = {
   icp: null as string | null,
   /** 源码的 GitHub 仓库地址（选填），填了就在侧栏底部和“我的”页底部显示“GitHub 开源”。 */
   github: null as string | null,
+  /** 官方社区与订阅矩阵（Telegram, Discord, Reddit, GitHub 等）。 */
+  community: {
+    telegram: "https://t.me/IndieRadarPro",
+    telegramGroup: "https://t.me/IndieRadarPro",
+    discord: "https://discord.gg/hHjUj5R7",
+    reddit: "https://www.reddit.com/r/IndieRadar",
+    githubRepo: "https://github.com/louis-cai/daily-indie-radar",
+  },
   /** 结构化数据里的网站运营者（搜索引擎用）。 */
   organization: {
     name: "Indie Radar",

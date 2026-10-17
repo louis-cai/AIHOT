@@ -8,7 +8,14 @@ import { pageReuse } from "../lib/page-reuse";
 import { organizationLd, pageMeta } from "../lib/seo";
 import { Kicker } from "../components/ui/Kicker";
 import { buttonClass } from "../components/ui/Controls";
-import { IconArrowRight } from "../components/icons";
+import {
+  IconArrowRight,
+  IconArrowUpRight,
+  IconDiscord,
+  IconGithub,
+  IconReddit,
+  IconTelegram,
+} from "../components/icons";
 import { SignalRiver, type RiverSource } from "../features/about/SignalRiver";
 import { PhoneBar } from "../components/shell/PhoneBar";
 import type { Screen } from "../components/shell/screens";
@@ -127,6 +134,46 @@ function QrCard({ src, kind, title, note }: { src: string; kind: string; title: 
         <p className="mt-2 text-[13px] leading-[1.7] text-ink-3">{note}</p>
       </figcaption>
     </figure>
+  );
+}
+
+function CommunityCard({
+  icon,
+  name,
+  handle,
+  description,
+  href,
+}: {
+  icon: ReactNode;
+  name: string;
+  handle: string;
+  description: string;
+  href: string;
+}) {
+  return (
+    <a
+      href={href}
+      target="_blank"
+      rel="noopener noreferrer"
+      className="card group flex flex-col justify-between p-5 transition-all hover:border-accent/40 hover:bg-bg-sunk/50 hover:shadow-card"
+    >
+      <div>
+        <div className="flex items-center justify-between">
+          <div className="flex size-10 items-center justify-center rounded-control bg-accent/10 text-accent">
+            {icon}
+          </div>
+          <IconArrowUpRight size={16} className="text-ink-4 transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-accent" />
+        </div>
+        <div className="mt-4">
+          <div className="text-[16px] font-bold text-ink">{name}</div>
+          <div className="mt-0.5 text-[12px] font-medium text-accent">{handle}</div>
+          <p className="mt-2 text-[13px] leading-[1.65] text-ink-3">{description}</p>
+        </div>
+      </div>
+      <div className="mt-4 border-t border-line-soft pt-3 text-[12.5px] font-semibold text-accent group-hover:underline">
+        立即加入 &rarr;
+      </div>
+    </a>
   );
 }
 
@@ -265,6 +312,56 @@ export default function AboutPage() {
       </section>
 
       {ABOUT.maker && <Maker maker={ABOUT.maker} contact={contact} />}
+
+      {SITE.community && (
+        <section aria-labelledby="community-matrix" className="mt-16 xl:mt-24">
+          <Kicker>社区与订阅</Kicker>
+          <h2 id="community-matrix" className="mt-4 text-[24px] font-black leading-[1.3] tracking-[-0.02em] text-ink xl:text-[30px]">
+            官方社区与订阅矩阵
+          </h2>
+          <p className="mt-3 max-w-[36em] text-[15px] leading-[1.8] text-ink-3">
+            加入我们的全球独立开发者与出海社群，获取实时情报推送、探讨落地案例与增长实践。
+          </p>
+          <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {SITE.community.telegram && (
+              <CommunityCard
+                icon={<IconTelegram size={22} />}
+                name="Telegram 频道"
+                handle="@IndieRadarPro"
+                description="高信号出海与独立开发情报实时推送，移动端随时掌握全球前沿。"
+                href={SITE.community.telegram}
+              />
+            )}
+            {SITE.community.discord && (
+              <CommunityCard
+                icon={<IconDiscord size={22} />}
+                name="Discord 社区"
+                handle="Indie Radar Server"
+                description="海外与出海独立创造者交流频道，话题探讨、产品自荐与变现实战。"
+                href={SITE.community.discord}
+              />
+            )}
+            {SITE.community.reddit && (
+              <CommunityCard
+                icon={<IconReddit size={22} />}
+                name="Reddit 社区"
+                handle="r/IndieRadar"
+                description="海外 Reddit 官方社区，全球开发者互动、反馈与案例拆解阵地。"
+                href={SITE.community.reddit}
+              />
+            )}
+            {SITE.community.githubRepo && (
+              <CommunityCard
+                icon={<IconGithub size={22} />}
+                name="GitHub 每日归档"
+                handle="louis-cai/daily-indie-radar"
+                description="每日出海情报开源数据仓库，Markdown 自动化归档与历史追溯。"
+                href={SITE.community.githubRepo}
+              />
+            )}
+          </div>
+        </section>
+      )}
 
       <p className="mt-16 well rounded-card px-5 py-4 text-[13px] leading-[1.85] text-ink-3">
         {ABOUT.copyright[0]}

@@ -66,3 +66,21 @@ export const IconTrendDown = (p: P) => (<Svg {...p}><path d="M3 7l6 6 4-4 8 8" /
 export const IconMinus = (p: P) => (<Svg {...p}><path d="M5 12h14" /></Svg>);
 export const IconCheck = (p: P) => (<Svg {...p}><path d="M5 12.5l4.5 4.5L19 7.5" /></Svg>);
 export const IconCopy = (p: P) => (<Svg {...p}><rect x="8" y="8" width="12" height="12" rx="2" /><path d="M16 8V5a1 1 0 00-1-1H5a1 1 0 00-1 1v10a1 1 0 001 1h3" /></Svg>);
+/** Telegram brand mark (filled paper plane in a circle). */
+export const IconTelegram = ({ size = 18, ...rest }: P) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" {...rest}>
+    <path d="M12 2a10 10 0 100 20 10 10 0 000-20zm4.64 6.86l-1.71 8.08c-.13.57-.47.71-.95.44l-2.62-1.93-1.26 1.22c-.14.14-.26.26-.53.26l.19-2.68 4.89-4.42c.21-.19-.05-.29-.33-.1l-6.05 3.81-2.6-.81c-.57-.18-.58-.57.12-.84l10.16-3.92c.47-.17.88.11.69.89z" />
+  </svg>
+);
+/** Discord brand mark (filled game-controller face). */
+export const IconDiscord = ({ size = 18, ...rest }: P) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" {...rest}>
+    <path d="M19.3 5.34A16.9 16.9 0 0015.14 4l-.2.4a15.6 15.6 0 00-5.88 0L8.86 4a16.9 16.9 0 00-4.16 1.34C2.06 9.29 1.34 13.13 1.7 16.92a17 17 0 005.17 2.62l.65-1.06a11 11 0 01-1.73-.83l.42-.32a12.2 12.2 0 0010.38 0l.42.32c-.55.32-1.13.6-1.73.83l.65 1.06a17 17 0 005.17-2.62c.42-4.36-.72-8.16-2.8-11.58zM8.68 14.61c-1 0-1.83-.93-1.83-2.07s.8-2.07 1.83-2.07 1.85.93 1.83 2.07c0 1.14-.8 2.07-1.83 2.07zm6.64 0c-1 0-1.83-.93-1.83-2.07s.8-2.07 1.83-2.07 1.85.93 1.83 2.07c0 1.14-.8 2.07-1.83 2.07z" />
+  </svg>
+);
+/** Reddit brand mark (filled alien head with antenna). */
+export const IconReddit = ({ size = 18, ...rest }: P) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" {...rest}>
+    <path d="M22 11.8c0-1.1-.9-2-2-2-.54 0-1.03.2-1.4.56a9.9 9.9 0 00-5.19-1.63l.96-3.03 2.7.63a1.5 1.5 0 102.98-.33 1.5 1.5 0 00-2.86-.46l-3.4-.8a.5.5 0 00-.59.33l-1.2 3.68a9.9 9.9 0 00-5.36 1.64A2 2 0 004 9.8a2 2 0 00-.84 3.81 3.7 3.7 0 00-.05.6c0 3.1 3.65 5.6 8.15 5.6s8.15-2.5 8.15-5.6a3.7 3.7 0 00-.05-.6c.36-.34.59-.83.59-1.81zM8.5 13.3a1.3 1.3 0 112.6 0 1.3 1.3 0 01-2.6 0zm7.02 3.6c-.86.86-2.5.92-2.98.92-.48 0-2.13-.07-2.98-.92a.33.33 0 01.47-.47c.55.55 1.72.74 2.51.74.79 0 1.96-.2 2.51-.74a.33.33 0 01.47.47zm-.22-2.3a1.3 1.3 0 110-2.6 1.3 1.3 0 010 2.6z" />
+  </svg>
+);

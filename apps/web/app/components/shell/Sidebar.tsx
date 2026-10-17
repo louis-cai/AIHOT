@@ -5,7 +5,7 @@ import { Wordmark } from "@aihot/site/brand/Logo.tsx";
 import { useChangelogSeen } from "../../lib/local-state";
 import { sidebar, sidebarIsActive, type NavItem } from "./nav";
 import { ThemeSwitch } from "./ThemeSwitch";
-import { IconGithub } from "../icons";
+import { IconDiscord, IconGithub, IconReddit, IconTelegram } from "../icons";
 
 /** True while the changelog has an entry newer than the one this reader last opened. */
 export function useChangelogDot(latestVersion: string | null): boolean {
@@ -58,6 +58,61 @@ export function Sidebar({ changelogVersion }: { changelogVersion: string | null 
         ))}
       </nav>
       <div className="mt-2 space-y-2.5 px-1 pt-1">
+        {SITE.community && (
+          <div className="mx-1 rounded-control border border-line bg-surface p-2">
+            <div className="mb-1.5 px-0.5 text-[11px] font-medium text-ink-4">关注我们</div>
+            <div className="flex items-center justify-between px-0.5">
+              {SITE.community.telegram && (
+                <a
+                  href={SITE.community.telegram}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="flex size-7 items-center justify-center rounded-control text-ink-3 transition-colors hover:bg-bg-sunk hover:text-ink"
+                  aria-label="Telegram"
+                  title="Telegram"
+                >
+                  <IconTelegram size={15} />
+                </a>
+              )}
+              {SITE.community.discord && (
+                <a
+                  href={SITE.community.discord}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="flex size-7 items-center justify-center rounded-control text-ink-3 transition-colors hover:bg-bg-sunk hover:text-ink"
+                  aria-label="Discord"
+                  title="Discord"
+                >
+                  <IconDiscord size={15} />
+                </a>
+              )}
+              {SITE.community.reddit && (
+                <a
+                  href={SITE.community.reddit}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="flex size-7 items-center justify-center rounded-control text-ink-3 transition-colors hover:bg-bg-sunk hover:text-ink"
+                  aria-label="Reddit"
+                  title="Reddit"
+                >
+                  <IconReddit size={15} />
+                </a>
+              )}
+              {(SITE.community.githubRepo || SITE.github) && (
+                <a
+                  href={SITE.community.githubRepo || SITE.github!}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="flex size-7 items-center justify-center rounded-control text-ink-3 transition-colors hover:bg-bg-sunk hover:text-ink"
+                  aria-label="GitHub"
+                  title="GitHub"
+                >
+                  <IconGithub size={15} />
+                </a>
+              )}
+            </div>
+          </div>
+        )}
         {SITE.github && (
           <a
             href={SITE.github}

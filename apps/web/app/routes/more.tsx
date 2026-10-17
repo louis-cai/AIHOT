@@ -12,7 +12,21 @@ import { pageMeta } from "../lib/seo";
 import { setFontPreference, useFontPreference, useStarred } from "../lib/local-state";
 import { Select } from "../components/ui/Controls";
 import { ThemeSwitch } from "../components/shell/ThemeSwitch";
-import { IconBookmark, IconChevronRight, IconGrid, IconHeart, IconMessage, IconMoon, IconPlug, IconSparkles } from "../components/icons";
+import {
+  IconBookmark,
+  IconChevronRight,
+  IconDiscord,
+  IconExternal,
+  IconGithub,
+  IconGrid,
+  IconHeart,
+  IconMessage,
+  IconMoon,
+  IconPlug,
+  IconReddit,
+  IconSparkles,
+  IconTelegram,
+} from "../components/icons";
 
 export const handle: Screen = { tab: "me", name: "我的" };
 
@@ -67,6 +81,26 @@ function RowLink({ row, dot = false }: { row: Row; dot?: boolean }) {
   );
 }
 
+function ExternalRow({ href, label, subtitle, icon }: { href: string; label: string; subtitle?: string; icon: ReactNode }) {
+  return (
+    <li>
+      <a
+        href={href}
+        target="_blank"
+        rel="noopener noreferrer"
+        className="flex min-h-[52px] items-center gap-3 px-4 text-[16px] font-medium text-ink transition-colors active:bg-bg-sunk lg:hover:bg-bg-sunk"
+      >
+        <span className="text-ink-3">{icon}</span>
+        <span className="flex min-w-0 flex-1 flex-col justify-center py-1.5">
+          <span className="truncate leading-snug">{label}</span>
+          {subtitle && <span className="truncate text-[12px] font-normal text-ink-4">{subtitle}</span>}
+        </span>
+        <IconExternal size={16} className="shrink-0 text-ink-4" />
+      </a>
+    </li>
+  );
+}
+
 export default function MorePage() {
   const root = useRouteLoaderData<typeof rootLoader>("root");
   const changelogDot = useChangelogDot(root?.changelogVersion ?? null);
@@ -103,6 +137,34 @@ export default function MorePage() {
             <RowLink key={r.to} row={r} />
           ))}
         </Group>
+        {SITE.community && (
+          <Group title="关注与社区">
+            {SITE.community.telegram && (
+              <ExternalRow
+                href={SITE.community.telegram}
+                label="Telegram 频道"
+                subtitle="@IndieRadarPro · 实时情报推送"
+                icon={<IconTelegram size={20} />}
+              />
+            )}
+            {SITE.community.discord && (
+              <ExternalRow
+                href={SITE.community.discord}
+                label="Discord 社区"
+                subtitle="出海与独立开发者交流群"
+                icon={<IconDiscord size={20} />}
+              />
+            )}
+            {SITE.community.reddit && (
+              <ExternalRow
+                href={SITE.community.reddit}
+                label="Reddit 社区"
+                subtitle="r/IndieRadar · 全球讨论与项目自荐"
+                icon={<IconReddit size={20} />}
+              />
+            )}
+          </Group>
+        )}
         <Group title="关于">
           <RowLink row={{ to: "/about", label: `关于 ${SITE.name}`, icon: <IconHeart size={20} /> }} />
           <RowLink row={{ to: "/feedback", label: "意见反馈", icon: <IconMessage size={20} /> }} />
@@ -112,7 +174,11 @@ export default function MorePage() {
         <Link viewTransition to="/terms" className="hover:text-ink-2">{POLICY.terms.name}</Link>
         <Link viewTransition to="/privacy" className="hover:text-ink-2">隐私说明</Link>
         <a href="/feed.xml" className="hover:text-ink-2">RSS</a>
-        {SITE.github && <a href={SITE.github} target="_blank" rel="noopener noreferrer" className="hover:text-ink-2">GitHub 开源</a>}
+        {(SITE.github || SITE.community?.githubRepo) && (
+          <a href={SITE.github || SITE.community?.githubRepo} target="_blank" rel="noopener noreferrer" className="hover:text-ink-2">
+            GitHub 开源
+          </a>
+        )}
         {SITE.icp && <a href="https://beian.miit.gov.cn/" target="_blank" rel="noopener noreferrer" className="hover:text-ink-2">{SITE.icp}</a>}
       </div>
     </div>
