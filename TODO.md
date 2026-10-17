@@ -41,6 +41,10 @@
   - 桌面端侧边栏（Sidebar）底部嵌入「关注我们」矩阵图标；
   - 移动端「我的」（`/more`）新增「关注与社区」入口，关于页（`/about`）新增官方社区卡片；
   - 经看板流水线 (`t_15893a1e` -> `t_068cb587` -> `t_31faed0c`) 部署上线并实测 HTTP 200。
+- [x] **用户 Feedback 实时推送至 Discord 闭环**：
+  - 交付 `packages/backend/src/notify/feedback-discord.ts`，用户在 `/feedback` 提交内容秒级生成电光紫 Embed 卡片；
+  - 实时投递到 Discord 专属频道 `1561026887352844388`（带反馈内容、用户邮箱、来源 URL 与时间戳）；
+  - 经看板流水线 (`t_8df58515` -> `t_c47c26e5` -> `t_f4304b90`) 部署上线，并已通过生产真实端到端提交探针核实。
 - [x] **GitHub 每日同步仓库上线**：https://github.com/louis-cai/daily-indie-radar
 - [ ] **NodeSeek 帖子维护与互动**：适时在帖子里挑选回复进行互动，利用“最新回复置顶”机制重新占领首页。
 - [ ] **申请 NodeSeek「频道主」蓝标**：攒够一定鸡腿和活跃度后，按版规申请官方认证蓝标，提升论坛公信力。
