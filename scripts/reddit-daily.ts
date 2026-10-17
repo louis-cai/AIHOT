@@ -225,11 +225,10 @@ ${title}
 ${body}
 
 操作提示（避免常见 DOM 陷阱）：
-- 标题直接 fill 到 Title 输入框。
-- 正文默认为 Rich Text，切换 Markdown 请点击工具栏右侧更多选项里的 Switch to Markdown，或直接通过 DOM evaluate / fill 写入。
-- 点击 Post 按钮提交。
-- 提交后等待页面跳转至 https://www.reddit.com/r/IndieRadar/comments/... 并提取该 URL。
-- 检查页面状态：立刻点击帖子下方的 Mod 盾牌图标（Mod Shield），点击 "Approve" (Approve post)，确保该帖处于 APPROVED 正常展示状态。
+- 标题直接 fill 到 Title 输入框：page.fill("loc=css:textarea[name='title']", title)。
+- 正文输入：优先点击富文本编辑框 div[contenteditable='true'] 并直接执行 page.keyboard.paste(body)，无需强行点击隐藏菜单中的 Switch to Markdown。
+- 点击 Post 按钮提交：等待跳转或在 r/IndieRadar 页面提取新帖子 URL。
+- 检查页面状态与 Mod Approve：Reddit 使用 Shadow DOM，必须递归 shadowRoot 寻找 aria-label="Approve content" 的 button 执行 click()，确保该帖处于 APPROVED 正常展示状态。
 
 4. 输出紧凑报告，必须包含：POST_URL: <完整URL>。
 `;
@@ -241,7 +240,7 @@ ${body}
   try {
     const output = execSync(
       `ssh ${MAC_USER}@${MAC_IP} "export PATH=\\$HOME/.local/bin:\\$PATH; /Users/cailu/.hermes/hermes-agent/venv/bin/hermes chat --run-budget 300 -Q --query-file ${tempTaskFile} && rm -f ${tempTaskFile}"`,
-      { encoding: "utf8", timeout: 420_000 }
+      { encoding: "utf8", timeout: 600_000 }
     );
     const match = output.match(/https:\/\/www\.reddit\.com\/r\/IndieRadar\/comments\/[a-zA-Z0-9_/-]+/);
     const url = match ? match[0] : undefined;
