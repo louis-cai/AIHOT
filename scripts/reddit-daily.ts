@@ -215,22 +215,29 @@ export async function dispatchPostToMac(title: string, body: string): Promise<{ 
   const tempTaskFile = `/tmp/merrick_reddit_task_${Date.now()}.txt`;
   const taskPrompt = `你是 Merrick（Mac 端合伙人）。请使用本地 ego-browser skill 在 ego lite 中操作：
 
-目标：在 Reddit 社区 r/IndieRadar 发送今天的每日英文精选长帖：
+目标：在 Reddit 社区 r/IndieRadar 以 Markdown 模式发送今天的每日英文精选长帖：
 
 1. 打开 https://www.reddit.com/r/IndieRadar/submit
-2. 填写帖子标题（Title）：
+2. 填写帖子标题（Title）：用 page.click 点击 textarea[name='title'] 后用 page.keyboard.type(title) 输入（不要用 fill，Reddit 的提交按钮只认真实键盘输入）：
 ${title}
 
-3. 填写帖子正文（Post Content / Markdown）：
+3. 切换编辑器为 Markdown 模式（避免富文本把 Markdown 语法当纯文本显示）：
+   - 在页面 DOM 执行：document.querySelector("shreddit-composer").mode = "markdown"
+   - 等待 1 秒后，编辑器会变成 textarea。
+
+4. 填写帖子正文（Markdown 源码）：
+   - 定位 textarea（路径：shreddit-composer 的 shadowRoot → shreddit-markdown-composer 的 shadowRoot → textarea）。
+   - 将下面整段内容写入 textarea.value 并派发 input 事件（bubbles: true, composed: true）：
 ${body}
 
-操作提示（避免常见 DOM 陷阱）：
-- 标题直接 fill 到 Title 输入框：page.fill("loc=css:textarea[name='title']", title)。
-- 正文输入：优先点击富文本编辑框 div[contenteditable='true'] 并直接执行 page.keyboard.paste(body)，无需强行点击隐藏菜单中的 Switch to Markdown。
-- 点击 Post 按钮提交：等待跳转或在 r/IndieRadar 页面提取新帖子 URL。
-- 检查页面状态与 Mod Approve：Reddit 使用 Shadow DOM，必须递归 shadowRoot 寻找 aria-label="Approve content" 的 button 执行 click()，确保该帖处于 APPROVED 正常展示状态。
+5. 点击提交按钮：
+   - 提交按钮是自定义元素 r-post-form-submit-button，其 shadowRoot 里有 #inner-post-submit-button。
+   - 点击前检查按钮的 disabled 属性，若为 false 直接 click() 提交。
+   - 提交后轮询 URL 直到包含 /comments/，提取帖子 URL。
 
-4. 输出紧凑报告，必须包含：POST_URL: <完整URL>。
+6. 检查页面状态与 Mod Approve：Reddit 使用 Shadow DOM，必须递归 shadowRoot 寻找 aria-label="Approve content" 的 button 执行 click()，确保该帖处于 APPROVED 正常展示状态。
+
+7. 输出紧凑报告，必须包含：POST_URL: <完整URL>。
 `;
 
   // Write prompt to Mac via SSH heredoc
