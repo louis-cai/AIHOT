@@ -47,6 +47,7 @@
   - 经看板流水线 (`t_8df58515` -> `t_c47c26e5` -> `t_f4304b90`) 部署上线，并已通过生产真实端到端提交探针核实。
 - [x] **GitHub 每日同步仓库上线**：https://github.com/louis-cai/daily-indie-radar
 - [x] **awesome-indie-hacker-tools 收录 PR**：向出海顶流工具仓库 iAmCorey/awesome-indie-hacker-tools 成功提交收录 PR #243 (`https://github.com/iAmCorey/awesome-indie-hacker-tools/pull/243`)。
+- [x] **V2EX 创造节点新帖自荐**：成功发布《做独立开发最烦二手营销号，我用 pgvector + 5 轴打分搭了个出海情报站》（`https://www.v2ex.com/t/1249717`），带全站社群闭环，订阅数从 30 跃升至 36+ 人。
 - [ ] **NodeSeek 帖子维护与互动**：适时在帖子里挑选回复进行互动，利用“最新回复置顶”机制重新占领首页。
 - [ ] **申请 NodeSeek「频道主」蓝标**：攒够一定鸡腿和活跃度后，按版规申请官方认证蓝标，提升论坛公信力。
 
