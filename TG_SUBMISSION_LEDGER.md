@@ -22,9 +22,9 @@
 | B3 | 白嫖分享社 @pgkj666 | 3.5 万 | 私聊客服/投稿 @pindaohutui123bot | ✅已投（2026-10-18） | 待核验：是否刊出 |
 | B4 | 独立开发变现周刊 ezindie | 3.0 万 | 微信渠道 | ⛔已剔除 | Louis偏好纯TG/Bot通道，跳过微信 |
 | B5 | 每日 AWESOME 观察 | 2.5 万 | @awesomeopensource_bot | ✅已投（2026-10-18） | 待核验：是否刊出 |
-| B6 | 在花🎗️科技圈 @zaihuapd | 3.5 万 | @zaihuabot | ⬜待投 | 科技前沿、AI与实用工具推荐 |
-| B7 | Leonn的博客 @liyuans | 4.0 万 | @liyuansContributeBot | ⬜待投 | VPS、建站、独立开发者技术工具 |
-| B8 | 折腾实验室 @TossLabChannel | 1.5 万 | 讨论群组 @TossLab 直接发帖 | ⬜待投 | 自建服务、Docker、自动化 |
+| B6 | 在花🎗️科技圈 @zaihuapd | 3.5 万 | @zaihuabot | ✅已投（2026-10-18） | 待核验：是否刊出 |
+| B7 | Leonn的博客 @liyuans | 4.0 万 | @liyuansContributeBot | ✅已投（2026-10-18） | 待核验：通过进主频道，未通过进 @huanyingtougao |
+| B8 | 折腾实验室 @TossLabChannel | 1.5 万 | 讨论群组 @TossLab | ❌失败淘汰 | 触发群组冷启动防刷Bot拦截，群聊自荐不可靠，永久剔除 |
 | B7 | DecoHack 独立产品周刊 | 3.5 千 | 极度垂直的海外产品发现 | 微信 Gift_wei 或邮箱 hello@decohack.com |
 | B8 | A姐分享 @abskoop | 20+ 万 | 顶流工具/效率软件推荐 | 投稿邮箱 feedback@abskoop.com |
 | B9 | RrOrange和朋友们资源周刊 | 1.5 万 | 极客工具周刊、开发者应用 | 频道内互动/投稿链接 |
