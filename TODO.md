@@ -48,6 +48,10 @@
 - [x] **GitHub 每日同步仓库上线**：https://github.com/louis-cai/daily-indie-radar
 - [x] **awesome-indie-hacker-tools 收录 PR**：向出海顶流工具仓库 iAmCorey/awesome-indie-hacker-tools 成功提交收录 PR #243 (`https://github.com/iAmCorey/awesome-indie-hacker-tools/pull/243`)。
 - [x] **V2EX 创造节点新帖自荐**：成功发布《做独立开发最烦二手营销号，我用 pgvector + 5 轴打分搭了个出海情报站》（`https://www.v2ex.com/t/1249717`），带全站社群闭环，订阅数从 30 跃升至 36+ 人。
+- [x] **TG 站内借流台账建立与执行**：
+  - 维护 `/home/louis/candi-tasks/indie-radar/TG_SUBMISSION_LEDGER.md` 追踪 10 大垂直 TG 渠道；
+  - 2026-10-18 完成 3 个全新频道 Bot 投稿：`@SXJQR_BOT` (5.0万粉 LCGFX)、`@HEWKen_bot` (3.0万粉 资源分享)、`@noisewowbot` (1.6万粉 Efficiency全收录)；
+  - 待后续爬虫持续监控抓取验证刊出率与带链情况。
 - [ ] **NodeSeek 帖子维护与互动**：适时在帖子里挑选回复进行互动，利用“最新回复置顶”机制重新占领首页。
 - [ ] **申请 NodeSeek「频道主」蓝标**：攒够一定鸡腿和活跃度后，按版规申请官方认证蓝标，提升论坛公信力。
 
