@@ -1,4 +1,4 @@
-export const DISCORD_FEEDBACK_CHANNEL_ID = "1561026887352844388";
+export const DISCORD_FEEDBACK_CHANNEL_ID = "1561394529334992986";
 
 export interface FeedbackDiscordPayload {
   id: number;
@@ -22,7 +22,7 @@ export async function sendFeedbackToDiscord(
     return { ok: true, error: "no_token" };
   }
 
-  const channelId = options?.channelId ?? DISCORD_FEEDBACK_CHANNEL_ID;
+  const channelId = options?.channelId ?? process.env.DISCORD_FEEDBACK_CHANNEL_ID ?? DISCORD_FEEDBACK_CHANNEL_ID;
   const apiBase = (options?.apiBase ?? process.env.DISCORD_API_BASE ?? "https://discord.com/api/v10").replace(/\/+$/, "");
   const url = `${apiBase}/channels/${channelId}/messages`;
 
