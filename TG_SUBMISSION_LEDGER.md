@@ -17,12 +17,14 @@
 ## B. 现成可用 10 大全新 Telegram 极速收稿清单（未投过 · 纯净通道）
 | # | 频道名称 | 关注体量 | 受众契合度 | 官方真实收稿入口 (搜 Bot 发送即可) |
 |---|---|---|---|---|
-| B1 | 秀儿の科技软件/资源分享社 | 9.0 万 | 科技、软件、开源二开 | @XiangxiuerBot |
-| B2 | 开源社区 @open_source_community | 4.9 万 | 纯开源、技术极客 | 私信管理员 @HHX_rich 或 @SatoShiNataMoto |
-| B3 | 白嫖分享社 @pgkj666 | 3.5 万 | 实用工具、建站、开源推荐 | 私聊客服/投稿 @pindaohutui123bot |
-| B4 | 独立开发变现周刊 ezindie | 3.0 万 | 独立开发者、变现、创客 | 微信 liujinkai10 或直接在讨论群自荐 |
-| B5 | 每日 AWESOME 观察 | 2.5 万 | GitHub 趋势、独立工具、开源项目 | @awesomeopensource_bot |
-| B6 | 折腾实验室 @TossLabChannel | 1.5 万 | VPS、自建服务、Docker、自动化 | 讨论群组 @TossLab 直接发帖自荐 |
+| B1 | 秀儿の科技软件/资源分享社 | 9.0 万 | @XiangxiuerBot | ✅已投（2026-10-18） | 待核验：是否刊出 |
+| B2 | 开源社区 @open_source_community | 4.9 万 | 私信 @HHX_rich 或 @SatoShiNataMoto | ⬜待投 | 纯开源、技术极客 |
+| B3 | 白嫖分享社 @pgkj666 | 3.5 万 | 私聊客服/投稿 @pindaohutui123bot | ✅已投（2026-10-18） | 待核验：是否刊出 |
+| B4 | 独立开发变现周刊 ezindie | 3.0 万 | 微信渠道 | ⛔已剔除 | Louis偏好纯TG/Bot通道，跳过微信 |
+| B5 | 每日 AWESOME 观察 | 2.5 万 | @awesomeopensource_bot | ✅已投（2026-10-18） | 待核验：是否刊出 |
+| B6 | 在花🎗️科技圈 @zaihuapd | 3.5 万 | @zaihuabot | ⬜待投 | 科技前沿、AI与实用工具推荐 |
+| B7 | Leonn的博客 @liyuans | 4.0 万 | @liyuansContributeBot | ⬜待投 | VPS、建站、独立开发者技术工具 |
+| B8 | 折腾实验室 @TossLabChannel | 1.5 万 | 讨论群组 @TossLab 直接发帖 | ⬜待投 | 自建服务、Docker、自动化 |
 | B7 | DecoHack 独立产品周刊 | 3.5 千 | 极度垂直的海外产品发现 | 微信 Gift_wei 或邮箱 hello@decohack.com |
 | B8 | A姐分享 @abskoop | 20+ 万 | 顶流工具/效率软件推荐 | 投稿邮箱 feedback@abskoop.com |
 | B9 | RrOrange和朋友们资源周刊 | 1.5 万 | 极客工具周刊、开发者应用 | 频道内互动/投稿链接 |
