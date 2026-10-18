@@ -1,0 +1,50 @@
+# Indie Radar · Telegram 站内投稿台账（更新于 2026-10-18）
+
+> 原则：只投「以 Indie Radar 本体为标的」的自荐；之前投通用新闻/别人工具的不重复计算。
+> 状态定义：✅已投（以产品身份）｜🕒在审排队｜🟢已刊出｜⏸暂缓（门槛未达）
+
+## A. 以「Indie Radar 产品本体」自荐（已执行批次）
+| # | 频道 | 体量 | 收稿入口 | 状态 | 备注 |
+|---|---|---|---|---|---|
+| A1 | 科技&趣闻&杂记 @kejiqu | 3.6万 | @kejiqubot | ✅已投·已刊出 | ⚠️旧投稿被剥离署名，后续改投本体 |
+| A2 | Widget 软件工具资源分享 | 10.4万 | @WidgetPlusBot | ✅已投（Vonode） | 🕒排期中 |
+| A3 | Newlearnerの自留地 | 6.6万 | @newlearner_pm_bot | ✅已投（自荐） | 🕒等排期 |
+| A4 | 极客分享 @geekshare | 6.5万 | @Geekshare_bot | ✅已投（PS2） | 🕒待补投本体 |
+| A6 | 资源分享 LCGFX | 5.0万 | @SXJQR_BOT | ✅已投（2026-10-18） | 待核验：是否带频道直链 |
+| A7 | 资源分享:软件\|网站\|开源 | 3.0万 | @HEWKen_bot | ✅已投（2026-10-18） | 待核验：是否带频道直链 |
+| A8 | Efficiency资源干货全收录 | 1.6万 | @noisewowbot | ✅已投（2026-10-18） | 待核验：是否带频道直链 |
+
+## B. 现成可用 10 大全新 Telegram 极速收稿清单（未投过 · 纯净通道）
+| # | 频道名称 | 关注体量 | 受众契合度 | 官方真实收稿入口 (搜 Bot 发送即可) |
+|---|---|---|---|---|
+| B1 | 秀儿の科技软件/资源分享社 | 9.0 万 | 科技、软件、开源二开 | @XiangxiuerBot |
+| B2 | 开源社区 @open_source_community | 4.9 万 | 纯开源、技术极客 | 私信管理员 @HHX_rich 或 @SatoShiNataMoto |
+| B3 | 白嫖分享社 @pgkj666 | 3.5 万 | 实用工具、建站、开源推荐 | 私聊客服/投稿 @pindaohutui123bot |
+| B4 | 独立开发变现周刊 ezindie | 3.0 万 | 独立开发者、变现、创客 | 微信 liujinkai10 或直接在讨论群自荐 |
+| B5 | 每日 AWESOME 观察 | 2.5 万 | GitHub 趋势、独立工具、开源项目 | @awesomeopensource_bot |
+| B6 | 折腾实验室 @TossLabChannel | 1.5 万 | VPS、自建服务、Docker、自动化 | 讨论群组 @TossLab 直接发帖自荐 |
+| B7 | DecoHack 独立产品周刊 | 3.5 千 | 极度垂直的海外产品发现 | 微信 Gift_wei 或邮箱 hello@decohack.com |
+| B8 | A姐分享 @abskoop | 20+ 万 | 顶流工具/效率软件推荐 | 投稿邮箱 feedback@abskoop.com |
+| B9 | RrOrange和朋友们资源周刊 | 1.5 万 | 极客工具周刊、开发者应用 | 频道内互动/投稿链接 |
+| B10| 极客分享（自荐补投） | 6.5 万 | 开发者工具、开源 | @Geekshare_bot（直接投 Indie Radar 本体） |
+
+## B. 已投过「别人的工具/通用新闻」的旧账（不计入本轮）
+| 渠道 | 之前投的内容 | 结局 |
+|---|---|---|
+| @kejiqu | Cloudflare×OpenAI 新闻 | 刊出但直链被替换为官方源 |
+| @WidgetPlusBot | Vonode（境外卡保号） | 排期中 |
+| @Geekshare_bot | ps2-web-recomp | 已刊出 |
+
+## C. 论坛/站外阵地（另一条线，与本台账并行）
+- ✅ NodeSeek 技术区新帖（post-990119）+ Dev区老帖（post-983302）
+- ✅ V2EX 创造节点 t/1249717（36人里程碑功臣）
+- ✅ V2EX 分享节点 t/1248035
+- ✅ 小众软件 meta.appinn.net/t/93618（触发 @AppinnFeed 全网推送）
+- ✅ GitHub: 1c7/chinese-independent-developer PR#1572（已合并）
+- 🕒 GitHub: iAmCorey/awesome-indie-hacker-tools PR#243（在审）
+- ⏸ TGNAV 收录（门槛100人，当前36人）
+
+## 下一步（按优先级）
+1. 立即：把 A1 重投（产品自荐版）、A2/A4 补投本体 → 3 个大号同时进入审核池
+2. 今天：A5~A8 四个 Bot 投稿（纯粘贴，5分钟）
+3. 本周：A9 微信联系 liujinkai10、A10 邮件 hello@decohack.com
