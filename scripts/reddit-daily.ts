@@ -295,7 +295,9 @@ async function main() {
   console.log("\n[Reddit Daily] Generating English digest via Bifrost LLM...");
   const post = await generateRedditPost(items);
   console.log(`\n=== Title ===\n${post.title}\n`);
-  console.log(`=== Body ===\n${post.body}\n`);
+  if (process.env.DEBUG) {
+    console.log(`=== Body ===\n${post.body}\n`);
+  }
 
   if (!isPost) {
     console.log("[Reddit Daily] Run with --post to dispatch to Mac Merrick & ego-browser.");
@@ -312,7 +314,9 @@ async function main() {
 
   console.log("[Reddit Daily] Successfully posted!");
   console.log("Post URL:", dispatchRes.url || "Check output below");
-  console.log("Merrick output:\n", dispatchRes.output);
+  if (process.env.DEBUG) {
+    console.log("Merrick output:\n", dispatchRes.output);
+  }
 
   // Record in PostgreSQL deliveries
   const articleIds = items.map(it => it.article_id);
