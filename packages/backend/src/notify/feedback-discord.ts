@@ -1,4 +1,4 @@
-export const DISCORD_FEEDBACK_CHANNEL_ID = "1561394529334992986";
+export const DISCORD_FEEDBACK_CHANNEL_ID = "1561955776686333992";
 
 export interface FeedbackDiscordPayload {
   id: number;
