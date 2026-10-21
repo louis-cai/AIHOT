@@ -230,12 +230,17 @@ ${title}
    - 将下面整段内容写入 textarea.value 并派发 input 事件（bubbles: true, composed: true）：
 ${body}
 
-5. 点击提交按钮：
+5. 点击提交按钮并提取帖子 URL：
    - 提交按钮是自定义元素 r-post-form-submit-button，其 shadowRoot 里有 #inner-post-submit-button。
    - 点击前检查按钮的 disabled 属性，若为 false 直接 click() 提交。
-   - 提交后轮询 URL 直到包含 /comments/，提取帖子 URL。
+   - 提交后轮询页面 URL（最多 30 秒）：
+     a) 若 URL 包含 /comments/，直接提取为 postUrl。
+     b) 若 URL 包含 created=t3_([a-zA-Z0-9]+)，从中提取出 postId，拼接出完整详情页 URL：https://www.reddit.com/r/IndieRadar/comments/\${postId}/ 并通过 page.goto 跳转到该详情页。
+     注意：Reddit 提交后经常跳转回带有 ?created=t3_xxx 参数的社区列表页，必须优先匹配 created=t3_ 参数提取 post ID 并主动跳转，不要死等 /comments/！
 
-6. 检查页面状态与 Mod Approve：Reddit 使用 Shadow DOM，必须递归 shadowRoot 寻找 aria-label="Approve content" 的 button 执行 click()，确保该帖处于 APPROVED 正常展示状态。
+6. 检查页面状态与 Mod Approve：
+   - 确保当前已跳转在帖子详情页（URL 包含 /comments/）。
+   - Reddit 使用 Shadow DOM，必须递归 shadowRoot 寻找 aria-label="Approve content" 的 button 执行 click()，确保该帖处于 APPROVED 正常展示状态。
 
 7. 输出紧凑报告，必须包含：POST_URL: <完整URL>。
 `;
@@ -247,7 +252,7 @@ ${body}
   try {
     const output = execSync(
       `ssh ${MAC_USER}@${MAC_IP} "export PATH=\\$HOME/.local/bin:\\$PATH; /Users/cailu/.hermes/hermes-agent/venv/bin/hermes chat --run-budget 300 -Q --query-file ${tempTaskFile} && rm -f ${tempTaskFile}"`,
-      { encoding: "utf8", timeout: 600_000 }
+      { encoding: "utf8", timeout: 900_000 }
     );
     const match = output.match(/https:\/\/www\.reddit\.com\/r\/IndieRadar\/comments\/[a-zA-Z0-9_/-]+/);
     const url = match ? match[0] : undefined;
@@ -290,6 +295,23 @@ async function main() {
   console.log(`[Reddit Daily] Selected ${items.length} items:`);
   for (const it of items) {
     console.log(`  - [${it.score}] ${it.title}`);
+  }
+
+  const markPostedArg = process.argv.find((a: string) => a.startsWith("--mark-posted="));
+  if (markPostedArg) {
+    const postUrl = markPostedArg.split("=")[1];
+    const articleIds = items.map(it => it.article_id);
+    await recordDelivery(articleIds, postUrl);
+    console.log(`[Reddit Daily] Recorded delivery in PostgreSQL database for ${articleIds.length} items.`);
+    const dRes = await sendDiscordPost({
+      titleZh: `Reddit 每日精选长帖已发布: ${items[0].title} 等`,
+      summaryZh: `今日精选 ${items.length} 篇出海硬核信号已通过 Merrick 自动发布至 r/IndieRadar。\n\n🔗 帖子直达: ${postUrl}`,
+      url: postUrl,
+    });
+    if (dRes.ok) {
+      console.log("[Reddit Daily] Mirrored announcement to Discord.");
+    }
+    process.exit(0);
   }
 
   console.log("\n[Reddit Daily] Generating English digest via Bifrost LLM...");
