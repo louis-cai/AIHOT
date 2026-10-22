@@ -47,6 +47,7 @@
   - 经看板流水线 (`t_8df58515` -> `t_c47c26e5` -> `t_f4304b90`) 部署上线，并已通过生产真实端到端提交探针核实。
 - [x] **GitHub 每日同步仓库上线**：https://github.com/louis-cai/daily-indie-radar
 - [x] **awesome-indie-hacker-tools 收录 PR**：向出海顶流工具仓库 iAmCorey/awesome-indie-hacker-tools 成功提交收录 PR #243 (`https://github.com/iAmCorey/awesome-indie-hacker-tools/pull/243`)。
+- [x] **Awesome-independent-tools 收录 PR**：向出海独立工具榜单仓库 yaolifeng0629/Awesome-independent-tools (2.4k+ stars) 成功提交收录 PR #176 (`https://github.com/yaolifeng0629/Awesome-independent-tools/pull/176`)，在「信息渠道」板块推荐 Indie Radar。
 - [x] **V2EX 创造节点新帖自荐**：成功发布《做独立开发最烦二手营销号，我用 pgvector + 5 轴打分搭了个出海情报站》（`https://www.v2ex.com/t/1249717`），带全站社群闭环，订阅数从 30 跃升至 36+ 人。
 - [x] **TG 站内借流台账建立与执行**：
   - 维护 `/home/louis/candi-tasks/indie-radar/TG_SUBMISSION_LEDGER.md` 追踪 10 大垂直 TG 渠道；

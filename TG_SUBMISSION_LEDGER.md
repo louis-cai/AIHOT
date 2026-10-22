@@ -44,6 +44,7 @@
 - ✅ 小众软件 meta.appinn.net/t/93618（触发 @AppinnFeed 全网推送）
 - ✅ GitHub: 1c7/chinese-independent-developer PR#1572（已合并）
 - 🕒 GitHub: iAmCorey/awesome-indie-hacker-tools PR#243（在审）
+- 🕒 GitHub: yaolifeng0629/Awesome-independent-tools PR#176（在审）
 - ⏸ TGNAV 收录（门槛100人，当前36人）
 
 ## 下一步（按优先级）
