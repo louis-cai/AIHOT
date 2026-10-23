@@ -44,6 +44,7 @@ export interface ItemRow {
   zh_text: string | null;
   /** Chinese translation of the post an X post quotes. */
   quoted_zh: string | null;
+  discussion_url: string | null;
 }
 
 /** Columns every item listing selects. Internal judgement details never leave this layer. */
@@ -54,7 +55,8 @@ export const ITEM_COLUMNS = sql`
   a.x_post, a.author, a.language,
   CASE WHEN s.kind = 'x_search' AND ${sourceOwnsPost(sql`s.name`, sql`a.x_post->>'handle'`)} THEN s.icon_url END AS author_avatar_url,
   st.public_id::text AS story_public_id, st.title AS story_title,
-  CASE WHEN p.channel = 'x' THEN tr.body_text END AS zh_text, qt.text_zh AS quoted_zh`;
+  CASE WHEN p.channel = 'x' THEN tr.body_text END AS zh_text, qt.text_zh AS quoted_zh,
+  CASE WHEN a.raw->>'guid' LIKE 'https://news.ycombinator.com/item?id=%' AND a.raw->>'guid' <> p.url THEN a.raw->>'guid' END AS discussion_url`;
 
 /** Public API listings never render article bodies, X media or story metadata. */
 export type ApiItemRow = Pick<ItemRow, "id" | "title" | "original_title" | "summary" | "source_name" | "url" | "published_at" | "discovered_at" | "category" | "score" | "selected" | "reason">;
@@ -157,7 +159,10 @@ export function toItemSummary(row: ItemRow): ItemSummary {
     summary: row.summary,
     reason: row.selected ? row.reason : null,
     source: { name: publicSourceName(row.source_name) },
-    links: { original: row.url },
+    links: {
+      original: row.url,
+      ...(row.discussion_url ? { discussion: row.discussion_url } : {}),
+    },
     publishedAt: row.published_at?.toISOString() ?? null,
     discoveredAt: row.discovered_at.toISOString(),
     timelineAt: row.timeline_at.toISOString(),

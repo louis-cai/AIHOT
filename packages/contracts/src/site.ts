@@ -44,7 +44,7 @@ export interface ItemSummary {
   summary: string | null;
   reason: string | null;
   source: SourceRef;
-  links: { original: string };
+  links: { original: string; discussion?: string | null };
   publishedAt: string | null;
   discoveredAt: string;
   timelineAt: string;

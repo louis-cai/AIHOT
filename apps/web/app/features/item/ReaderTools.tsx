@@ -95,6 +95,8 @@ export interface ActionRow {
   icon: ReactNode;
   onSelect?: () => void;
   href?: string;
+  target?: string;
+  rel?: string;
   download?: boolean;
 }
 
@@ -107,7 +109,14 @@ export function ActionsSheet({ open, onClose, rows }: { open: boolean; onClose: 
         {rows.map((r) => (
           <li key={r.key}>
             {r.href ? (
-              <a href={r.href} download={r.download} onClick={onClose} className={row}>
+              <a
+                href={r.href}
+                download={r.download}
+                target={r.target ?? (r.download ? undefined : "_blank")}
+                rel={r.rel ?? (r.download ? undefined : "noopener noreferrer")}
+                onClick={onClose}
+                className={row}
+              >
                 <span className="text-ink-3">{r.icon}</span>
                 {r.label}
               </a>

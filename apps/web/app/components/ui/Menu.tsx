@@ -44,7 +44,7 @@ export function Menu({ trigger, label, children }: { trigger: ReactNode; label: 
 }
 
 /** One entry of a Menu (a button or a link). */
-export function MenuItem({ icon, children, onSelect, href, download }: { icon?: ReactNode; children: ReactNode; onSelect?: () => void; href?: string; download?: boolean }) {
+export function MenuItem({ icon, children, onSelect, href, download, target, rel }: { icon?: ReactNode; children: ReactNode; onSelect?: () => void; href?: string; download?: boolean; target?: string; rel?: string }) {
   const cls = "flex w-full items-center gap-2.5 px-3 py-2 text-left text-[13px] text-ink-2 transition-colors hover:bg-bg-sunk hover:text-ink";
   const inner = (
     <>
@@ -54,7 +54,7 @@ export function MenuItem({ icon, children, onSelect, href, download }: { icon?: 
   );
   if (href) {
     return (
-      <a role="menuitem" href={href} download={download} onClick={onSelect} className={cls}>
+      <a role="menuitem" href={href} download={download} target={target} rel={rel} onClick={onSelect} className={cls}>
         {inner}
       </a>
     );

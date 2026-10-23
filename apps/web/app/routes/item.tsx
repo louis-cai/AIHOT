@@ -304,6 +304,17 @@ function ItemView({ item }: { item: SiteItemDetail }) {
     <Menu label="更多操作" trigger={<IconMenu size={17} />}>
       {(close) => (
         <>
+          {item.links.discussion && (
+            <MenuItem
+              icon={<IconExternal size={15} />}
+              href={item.links.discussion}
+              target="_blank"
+              rel="noopener noreferrer"
+              onSelect={close}
+            >
+              查看 HN 讨论
+            </MenuItem>
+          )}
           <MenuItem icon={<IconShare size={15} />} onSelect={() => { close(); void share(); }}>分享链接</MenuItem>
           <MenuItem icon={<IconImage size={15} />} onSelect={() => { close(); openPoster(); }}>生成分享海报</MenuItem>
           <MenuItem icon={<IconCopy size={15} />} onSelect={() => { close(); void copyLink(); }}>复制链接</MenuItem>
@@ -321,6 +332,18 @@ function ItemView({ item }: { item: SiteItemDetail }) {
   );
   // Phones: the same actions as a sheet from the bar (分享 and 原文 are on the toolbar).
   const phoneActions: ActionRow[] = [
+    ...(item.links.discussion
+      ? [
+          {
+            key: "discussion",
+            label: "查看 HN 讨论",
+            icon: <IconExternal size={20} />,
+            href: item.links.discussion,
+            target: "_blank",
+            rel: "noopener noreferrer",
+          },
+        ]
+      : []),
     { key: "poster", label: "生成分享海报", icon: <IconImage size={20} />, onSelect: openPoster },
     { key: "copy", label: "复制链接", icon: <IconCopy size={20} />, onSelect: () => void copyLink() },
     ...(item.markdownAvailable
@@ -340,6 +363,16 @@ function ItemView({ item }: { item: SiteItemDetail }) {
       >
         {originalLabel} <IconExternal size={13} />
       </a>
+      {item.links.discussion && (
+        <a
+          href={item.links.discussion}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="inline-flex h-8 flex-1 items-center justify-center gap-1.5 rounded-full border border-line-strong bg-surface px-3.5 text-[12.5px] font-medium text-ink-2 transition-colors hover:border-ink-4 hover:text-ink"
+        >
+          查看 HN 讨论 <IconExternal size={13} />
+        </a>
+      )}
       <StarButton item={item} size={32} />
       {moreMenu}
     </div>
@@ -359,6 +392,18 @@ function ItemView({ item }: { item: SiteItemDetail }) {
       <div className="mt-1 text-[12.5px] leading-relaxed text-ink-3">
         {isX ? `@${item.x!.handle} · X` : item.author ?? hostOf(item.links.original)}
       </div>
+      {item.links.discussion && (
+        <div className="mt-2.5">
+          <a
+            href={item.links.discussion}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-1 text-[12.5px] text-accent transition-colors hover:underline"
+          >
+            查看 HN 讨论 <IconExternal size={12} />
+          </a>
+        </div>
+      )}
       <div className="mt-3 text-[12px] text-ink-4">{timeLabel}</div>
       <time dateTime={shownAt} className="mono mt-0.5 block text-[12.5px] text-ink-2">
         {fullDateTime(shownAt)}
