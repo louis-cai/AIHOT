@@ -388,7 +388,22 @@ function ItemView({ item }: { item: SiteItemDetail }) {
   // under the facts (or under the notes when only the right rail shows).
   const facts = (
     <RailSection title="来源">
-      <div className="text-[14px] font-semibold leading-snug text-ink">{isX ? item.x!.authorName : item.source.name}</div>
+      <div className="text-[14px] font-semibold leading-snug text-ink">
+        {isX ? (
+          item.x!.authorName
+        ) : item.links.discussion ? (
+          <a
+            href={item.links.discussion}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="transition-colors hover:text-accent"
+          >
+            {item.source.name}
+          </a>
+        ) : (
+          item.source.name
+        )}
+      </div>
       <div className="mt-1 text-[12.5px] leading-relaxed text-ink-3">
         {isX ? `@${item.x!.handle} · X` : item.author ?? hostOf(item.links.original)}
       </div>
@@ -581,10 +596,23 @@ function ItemView({ item }: { item: SiteItemDetail }) {
 
           <p className="mt-8 text-[13px] text-ink-4">
             来源：
-            <a href={item.links.original} target="_blank" rel="noopener noreferrer" className="text-ink-3 hover:text-accent">
+            <a
+              href={item.links.discussion ?? item.links.original}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="text-ink-3 hover:text-accent"
+            >
               {isX ? item.x!.authorName : item.source.name}
             </a>
-            <span> · {hostOf(item.links.original)}</span>
+            <span> · </span>
+            <a
+              href={item.links.original}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="text-ink-3 hover:text-accent"
+            >
+              {hostOf(item.links.original)}
+            </a>
           </p>
 
           {(item.topics.length > 0 || item.tags.length > 0) && (
