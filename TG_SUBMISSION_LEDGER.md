@@ -25,8 +25,8 @@
 | B6 | 在花🎗️科技圈 @zaihuapd | 3.5 万 | @zaihuabot | ✅已投（2026-10-18） | 待核验：是否刊出 |
 | B7 | Leonn的博客 @liyuans | 4.0 万 | @liyuansContributeBot | ✅已投（2026-10-18） | 待核验：通过进主频道，未通过进 @huanyingtougao |
 | B8 | 折腾实验室 @TossLabChannel | 1.5 万 | 讨论群组 @TossLab | ❌失败淘汰 | 触发群组冷启动防刷Bot拦截，群聊自荐不可靠，永久剔除 |
-| B7 | DecoHack 独立产品周刊 | 3.5 千 | 极度垂直的海外产品发现 | 微信 Gift_wei 或邮箱 hello@decohack.com |
-| B8 | A姐分享 @abskoop | 20+ 万 | 顶流工具/效率软件推荐 | 投稿邮箱 feedback@abskoop.com |
+| B7 | DecoHack 独立产品周刊 | 3.5 千 | 极度垂直的海外产品发现 | 微信 Gift_wei 或邮箱 hello@decohack.com | ✅已投（2026-10-25） | 邮件自荐已发 |
+| B8 | A姐分享 @abskoop | 20+ 万 | 顶流工具/效率软件推荐 | 投稿邮箱 feedback@abskoop.com | ✅已投（2026-10-25） | 邮件自荐已发 |
 | B9 | RrOrange和朋友们资源周刊 | 1.5 万 | 极客工具周刊、开发者应用 | 频道内互动/投稿链接 |
 | B10| 极客分享（自荐补投） | 6.5 万 | 开发者工具、开源 | @Geekshare_bot | ✅已投（2026-10-21） | 🕒排期在审 |
 | B11| 风向旗参考快讯 @xhqcankao | 16.5 万 | 开发者资讯、VPS、工具 | @HelloGeorge_Bot | ✅已投（2026-10-22） | 🕒排期在审 |
@@ -44,14 +44,15 @@
 | @Geekshare_bot | ps2-web-recomp | 已刊出 |
 
 ## C. 论坛/站外阵地（另一条线，与本台账并行）
-- ✅ NodeSeek 技术区新帖（post-990119）+ Dev区老帖（post-983302）
+- ✅ NodeSeek 技术区精选项目帖（2026-10-25）+ Dev区老帖（post-983302）
+- ✅ V2EX 程序员节点 t/1251702（2026-10-25 二开信源管道复盘帖，已有互动）
 - ✅ V2EX 创造节点 t/1249717（36人里程碑功臣）
 - ✅ V2EX 分享节点 t/1248035
 - ✅ 小众软件 meta.appinn.net/t/93618（触发 @AppinnFeed 全网推送）
 - ✅ GitHub: 1c7/chinese-independent-developer PR#1572（已合并）
 - 🕒 GitHub: iAmCorey/awesome-indie-hacker-tools PR#243（在审）
 - 🕒 GitHub: yaolifeng0629/Awesome-independent-tools PR#176（在审）
-- ⏸ TGNAV 收录（门槛100人，当前36人）
+- ⏸ TGNAV 收录（门槛100人，当前78人）
 
 ## 下一步（按优先级）
 1. 监控：B11/B12/B13（风向旗/群友问/飞鱼）与 A4/B1/B3/B5/B6/B7/A6/A7/A8 在审排期与刊出情况
