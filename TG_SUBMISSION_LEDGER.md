@@ -7,7 +7,7 @@
 | # | 频道 | 体量 | 收稿入口 | 状态 | 备注 |
 |---|---|---|---|---|---|
 | A1 | 科技&趣闻&杂记 @kejiqu | 3.6万 | @kejiqubot | ✅已投·已刊出 | ⚠️旧投稿被剥离署名，后续改投本体 |
-| A2 | Widget 软件工具资源分享 | 10.4万 | @WidgetPlusBot | ✅已投（Vonode） | 🕒排期中 |
+| A2 | Widget 软件工具资源分享 | 10.4万 | @WidgetPlusBot | ✅已投本体（2026-10-26） | 10-16曾投第三方Vonode；10-26已补投Indie Radar本体自荐，排期在审 |
 | A3 | Newlearnerの自留地 | 6.6万 | @newlearner_pm_bot | ✅已投（自荐） | 🕒等排期 |
 | A4 | 极客分享 @geekshare | 6.5万 | @Geekshare_bot | ✅已投本体（2026-10-21） | 🕒排期在审 |
 | A6 | 资源分享 LCGFX | 5.0万 | @SXJQR_BOT | ✅已投（2026-10-18） | 待核验：是否带频道直链 |
