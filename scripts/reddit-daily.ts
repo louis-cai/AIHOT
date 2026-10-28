@@ -1,10 +1,9 @@
 import { sql } from "@aihot/backend/db";
 import { sendDiscordPost } from "@aihot/backend/notify/discord";
-import { readFileSync, writeFileSync } from "fs";
-import { execSync } from "child_process";
+import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import { join, resolve } from "node:path";
 
-const MAC_IP = "100.105.119.57";
-const MAC_USER = "cailu";
 const BIFROST_URL = "http://127.0.0.1:8081/v1/chat/completions";
 
 async function getBifrostKey(): Promise<string> {
@@ -182,7 +181,7 @@ Output strictly valid JSON with two fields:
         throw new Error(`Bifrost LLM request failed (${res.status}): ${errText}`);
       }
 
-      const json = await res.json();
+      const json = (await res.json()) as any;
       const rawContent = json.choices[0]?.message?.content?.trim() || "";
       const finishReason = json.choices[0]?.finish_reason;
       if (!rawContent) {
@@ -203,67 +202,40 @@ Output strictly valid JSON with two fields:
   throw lastError || new Error("Failed to generate Reddit post after all retry attempts");
 }
 
-// 3. Dispatch to Mac Merrick via ego-browser
-export async function dispatchPostToMac(title: string, body: string): Promise<{ ok: boolean; url?: string; output: string }> {
-  // Test connectivity
-  try {
-    execSync(`ssh -o BatchMode=yes -o ConnectTimeout=5 ${MAC_USER}@${MAC_IP} "echo ping"`, { stdio: "ignore" });
-  } catch (e) {
-    return { ok: false, output: `Mac at ${MAC_IP} is not reachable via SSH.` };
+// 3. Push draft to Super Productivity for manual posting
+export function pushDraftToSuperProductivity(title: string, body: string): { ok: boolean; draftPath: string; error?: string } {
+  const todayStr = new Date().toISOString().split("T")[0];
+  const draftDir = resolve(process.cwd(), "data/reddit-drafts");
+  mkdirSync(draftDir, { recursive: true });
+  const draftPath = join(draftDir, `draft-${todayStr}.md`);
+
+  const draftContent = `# ${title}\n\n${body}\n`;
+  writeFileSync(draftPath, draftContent, "utf8");
+
+  const taskTitle = `【Reddit手发】${title}`;
+  const taskNotes = `建议发布版块: r/SideProject (https://www.reddit.com/r/SideProject/submit) 或个人主页\n\n---\n${body}`;
+
+  console.log(`[Reddit Daily] Saved draft to ${draftPath}`);
+  console.log(`[Reddit Daily] Pushing task "${taskTitle}" to Super Productivity (project: Reddit)...`);
+
+  const res = spawnSync("agent-push-task", [taskTitle, taskNotes, "Reddit"], {
+    encoding: "utf8",
+    env: { ...process.env, PATH: `/home/louis/.local/bin:${process.env.PATH || ""}` },
+  });
+
+  if (res.error) {
+    return { ok: false, draftPath, error: res.error.message };
+  }
+  if (res.status !== 0) {
+    const errMsg = (res.stderr || res.stdout || "").trim() || `agent-push-task exited with code ${res.status}`;
+    return { ok: false, draftPath, error: errMsg };
   }
 
-  const tempTaskFile = `/tmp/merrick_reddit_task_${Date.now()}.txt`;
-  const taskPrompt = `你是 Merrick（Mac 端合伙人）。请使用本地 ego-browser skill 在 ego lite 中操作：
-
-目标：在 Reddit 社区 r/IndieRadar 以 Markdown 模式发送今天的每日英文精选长帖：
-
-1. 打开 https://www.reddit.com/r/IndieRadar/submit
-2. 填写帖子标题（Title）：用 page.click 点击 textarea[name='title'] 后用 page.keyboard.type(title) 输入（不要用 fill，Reddit 的提交按钮只认真实键盘输入）：
-${title}
-
-3. 切换编辑器为 Markdown 模式（避免富文本把 Markdown 语法当纯文本显示）：
-   - 在页面 DOM 执行：document.querySelector("shreddit-composer").mode = "markdown"
-   - 等待 1 秒后，编辑器会变成 textarea。
-
-4. 填写帖子正文（Markdown 源码）：
-   - 定位 textarea（路径：shreddit-composer 的 shadowRoot → shreddit-markdown-composer 的 shadowRoot → textarea）。
-   - 将下面整段内容写入 textarea.value 并派发 input 事件（bubbles: true, composed: true）：
-${body}
-
-5. 点击提交按钮并提取帖子 URL：
-   - 提交按钮是自定义元素 r-post-form-submit-button，其 shadowRoot 里有 #inner-post-submit-button。
-   - 点击前检查按钮的 disabled 属性，若为 false 直接 click() 提交。
-   - 提交后轮询页面 URL（最多 30 秒）：
-     a) 若 URL 包含 /comments/，直接提取为 postUrl。
-     b) 若 URL 包含 created=t3_([a-zA-Z0-9]+)，从中提取出 postId，拼接出完整详情页 URL：https://www.reddit.com/r/IndieRadar/comments/\${postId}/ 并通过 page.goto 跳转到该详情页。
-     注意：Reddit 提交后经常跳转回带有 ?created=t3_xxx 参数的社区列表页，必须优先匹配 created=t3_ 参数提取 post ID 并主动跳转，不要死等 /comments/！
-
-6. 检查页面状态与 Mod Approve：
-   - 确保当前已跳转在帖子详情页（URL 包含 /comments/）。
-   - Reddit 使用 Shadow DOM，必须递归 shadowRoot 寻找 aria-label="Approve content" 的 button 执行 click()，确保该帖处于 APPROVED 正常展示状态。
-
-7. 输出紧凑报告，必须包含：POST_URL: <完整URL>。
-`;
-
-  // Write prompt to Mac via SSH heredoc
-  execSync(`ssh ${MAC_USER}@${MAC_IP} "cat > ${tempTaskFile}"`, { input: taskPrompt });
-
-  // Run hermes chat on Mac with generous timeout buffer to allow wrap-up and memory cleanup
-  try {
-    const output = execSync(
-      `ssh ${MAC_USER}@${MAC_IP} "export PATH=\\$HOME/.local/bin:\\$PATH; /Users/cailu/.hermes/hermes-agent/venv/bin/hermes chat --run-budget 300 -Q --query-file ${tempTaskFile} && rm -f ${tempTaskFile}"`,
-      { encoding: "utf8", timeout: 900_000 }
-    );
-    const match = output.match(/https:\/\/www\.reddit\.com\/r\/IndieRadar\/comments\/[a-zA-Z0-9_/-]+/);
-    const url = match ? match[0] : undefined;
-    return { ok: true, url, output };
-  } catch (e: any) {
-    return { ok: false, output: e.stdout || e.message };
-  }
+  return { ok: true, draftPath };
 }
 
 // 4. Record delivery in postgres
-export async function recordDelivery(articleIds: string[], note: string): Promise<void> {
+export async function recordDelivery(articleIds: string[], note: string, status = "draft_pushed"): Promise<void> {
   const todayStr = new Date().toISOString().split("T")[0];
   await sql`
     INSERT INTO notify_targets (key, purpose, kind, enabled, note)
@@ -273,15 +245,15 @@ export async function recordDelivery(articleIds: string[], note: string): Promis
   for (const id of articleIds) {
     await sql`
       INSERT INTO deliveries (target_key, subject_kind, subject_id, dedupe_key, status, response, sent_at)
-      VALUES ('reddit-daily', 'selected', ${id}, ${`reddit-${todayStr}-${id}`}, 'sent', ${note}, now())
-      ON CONFLICT (target_key, dedupe_key) DO NOTHING;
+      VALUES ('reddit-daily', 'selected', ${id}, ${`reddit-${todayStr}-${id}`}, ${status}, ${note}, now())
+      ON CONFLICT (target_key, dedupe_key) DO UPDATE SET status = ${status}, response = ${note}, updated_at = now();
     `;
   }
 }
 
 async function main() {
   const isPost = process.argv.includes("--post");
-  const limitArg = process.argv.find(a => a.startsWith("--limit="));
+  const limitArg = process.argv.find((a: string) => a.startsWith("--limit="));
   const limit = limitArg ? parseInt(limitArg.split("=")[1], 10) : 3;
 
   console.log(`[Reddit Daily] Finding top ${limit} candidates (score >= 70)...`);
@@ -301,11 +273,11 @@ async function main() {
   if (markPostedArg) {
     const postUrl = markPostedArg.split("=")[1];
     const articleIds = items.map(it => it.article_id);
-    await recordDelivery(articleIds, postUrl);
-    console.log(`[Reddit Daily] Recorded delivery in PostgreSQL database for ${articleIds.length} items.`);
+    await recordDelivery(articleIds, postUrl, "sent");
+    console.log(`[Reddit Daily] Recorded delivery in PostgreSQL database for ${articleIds.length} items (status: sent).`);
     const dRes = await sendDiscordPost({
       titleZh: `Reddit 每日精选长帖已发布: ${items[0].title} 等`,
-      summaryZh: `今日精选 ${items.length} 篇出海硬核信号已通过 Merrick 自动发布至 r/IndieRadar。\n\n🔗 帖子直达: ${postUrl}`,
+      summaryZh: `今日精选 ${items.length} 篇出海硬核信号已手动发布至 Reddit。\n\n🔗 帖子直达: ${postUrl}`,
       url: postUrl,
     });
     if (dRes.ok) {
@@ -322,34 +294,31 @@ async function main() {
   }
 
   if (!isPost) {
-    console.log("[Reddit Daily] Run with --post to dispatch to Mac Merrick & ego-browser.");
+    console.log("[Reddit Daily] Run with --post to push draft to Super Productivity.");
     process.exit(0);
   }
 
-  console.log("[Reddit Daily] Dispatching post to Mac Merrick (ego lite)...");
-  const dispatchRes = await dispatchPostToMac(post.title, post.body);
+  console.log("[Reddit Daily] Pushing draft to Super Productivity...");
+  const pushRes = pushDraftToSuperProductivity(post.title, post.body);
 
-  if (!dispatchRes.ok) {
-    console.error("[Reddit Daily] Dispatch failed:", dispatchRes.output);
+  if (!pushRes.ok) {
+    console.error("[Reddit Daily] Push to Super Productivity failed:", pushRes.error);
     process.exit(1);
   }
 
-  console.log("[Reddit Daily] Successfully posted!");
-  console.log("Post URL:", dispatchRes.url || "Check output below");
-  if (process.env.DEBUG) {
-    console.log("Merrick output:\n", dispatchRes.output);
-  }
+  console.log("[Reddit Daily] Successfully pushed draft to Super Productivity!");
+  console.log(`[Reddit Daily] Draft file: ${pushRes.draftPath}`);
 
-  // Record in PostgreSQL deliveries
+  // Record in PostgreSQL deliveries with status 'draft_pushed'
   const articleIds = items.map(it => it.article_id);
-  await recordDelivery(articleIds, dispatchRes.url || "posted");
-  console.log("[Reddit Daily] Recorded delivery in PostgreSQL database.");
+  await recordDelivery(articleIds, pushRes.draftPath, "draft_pushed");
+  console.log("[Reddit Daily] Recorded delivery in PostgreSQL database (status: draft_pushed).");
 
   // Mirror to Discord (respects 23:00-08:30 Asia/Shanghai night silence)
   const dRes = await sendDiscordPost({
-    titleZh: `Reddit 每日精选长帖已发布: ${post.title}`,
-    summaryZh: `今日精选 ${items.length} 篇出海硬核信号已通过 Merrick 自动发布至 r/IndieRadar。\n\n🔗 帖子直达: ${dispatchRes.url || "https://www.reddit.com/r/IndieRadar/"}`,
-    url: dispatchRes.url || "https://www.reddit.com/r/IndieRadar/",
+    titleZh: `Reddit 每日草稿已推送到 Super Productivity`,
+    summaryZh: `今日精选 ${items.length} 篇出海硬核信号已生成英文长帖草稿并推送到 Super Productivity (Reddit 项目)。\n\n📌 标题: ${post.title}\n📁 草稿归档: ${pushRes.draftPath}\n\n建议发布版块: r/SideProject 或个人主页，请于桌面端审阅后手动复制发布。`,
+    url: "https://www.reddit.com/r/SideProject/submit",
   });
   if (dRes.skipped) {
     console.log("[Reddit Daily] Discord mirror skipped due to night silence (23:00-08:30 Asia/Shanghai).");

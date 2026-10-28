@@ -6,6 +6,8 @@ dist/
 .cache/
 .DS_Store
 .data/
+data/reddit-drafts/*.md
+!data/reddit-drafts/.gitkeep
 
 # Web production build
 apps/web/build/
