@@ -52,7 +52,19 @@
 - ✅ GitHub: 1c7/chinese-independent-developer PR#1572（已合并）
 - 🕒 GitHub: iAmCorey/awesome-indie-hacker-tools PR#243（在审）
 - 🕒 GitHub: yaolifeng0629/Awesome-independent-tools PR#176（在审）
-- ⏸ TGNAV 收录（门槛100人，当前78人）
+- 🟢 TGNAV 收录通过（2026-10-30 由 Louis 确认，@TGQRYbot 已入库建档）
+
+## D. 全网目录与索引站（Index / Catalog / Directory）
+| # | 平台 / 索引 | 类型 | 入口 | 状态 | 备注 |
+|---|---|---|---|---|---|
+| D1 | TGStat | 全球最大分析目录 | tgstat.com/add/channel | ✅已提交（2026-10-27） | 全网最高权重 |
+| D2 | Telemetr.io | 全球第二大分析目录 | telemetr.io/en/add-channel | ✅已提交（2026-10-27） | 权威数据基准 |
+| D3 | TGHUB | 中文精选导航 | @TeleTop123bot | ✅已提交（2026-10-27） | 站内Bot收录 |
+| D4 | TGNAV | 官方索引库 | @TGQRYbot | 🟢已通过收录（2026-10-30） | 站内搜索已可查 |
+| D5 | TelegramChannels.me | 欧美/全球大目录 | telegramchannels.me/tag/add | ✅已提交（2026-10-27） | 门槛100粉已核验收录 |
+| D6 | Telegram-Store | 多语言商店目录 | cn.telegram-store.com | ❌已淘汰 | 登录系统失效/不可用，剔除 |
+| D7 | rectg 精选目录 | GitHub高星开源索引 | github.com/jackhawks/rectg | ⏸暂缓（门槛500粉，当前100+） | 上游禁用外部PR，唯一Issue通道需≥500订阅 |
+| -- | SE-索引 / 北极星 / 搜搜 | 历史遗留搜索Bot | @zh_secretary_bot 等 | ❌已淘汰 | 2026年实测停摆无响应，剔除 |
 
 ## 下一步（按优先级）
 1. 监控：B11/B12/B13（风向旗/群友问/飞鱼）与 A4/B1/B3/B5/B6/B7/A6/A7/A8 在审排期与刊出情况
