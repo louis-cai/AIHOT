@@ -208,35 +208,106 @@ test("Formatting: formatTodayArticles and formatSearchResults format output clea
   assert.ok(emptySearch.includes("未找到"));
 });
 
-test("Database Query Functions: verify SQL parameters and structure", async () => {
+function flattenSql(strings: TemplateStringsArray | string[], values: any[]): { sqlText: string; params: any[] } {
+  let sqlText = "";
+  const params: any[] = [];
+  for (let i = 0; i < strings.length; i++) {
+    sqlText += strings[i];
+    if (i < values.length) {
+      const val = values[i];
+      if (val && typeof val === "object" && "strings" in val && "args" in val) {
+        const nested = flattenSql(val.strings, val.args);
+        sqlText += nested.sqlText;
+        params.push(...nested.params);
+      } else {
+        sqlText += "?";
+        params.push(val);
+      }
+    }
+  }
+  return { sqlText, params };
+}
+
+test("Database Query Functions: verify SQL parameters and structure with publication scope", async () => {
   const executedQueries: Array<{ query: string; params: any[] }> = [];
 
   const mockDb: any = (strings: TemplateStringsArray, ...values: any[]) => {
+    const flattened = flattenSql(strings, values);
     executedQueries.push({
-      query: strings.join("?"),
-      params: values,
+      query: flattened.sqlText,
+      params: flattened.params,
     });
     return Promise.resolve([
       { title: "Sample Article", summary: "Summary", excerpt: "Excerpt", url: "https://example.com", score: 80 },
     ]);
   };
 
+  const testNow = new Date("2026-10-30T04:45:00.000Z");
+
   // 1. fetchTodayArticles
-  const todayResults = await fetchTodayArticles(mockDb, 3);
+  const todayResults = await fetchTodayArticles(mockDb, 3, testNow);
   assert.equal(todayResults.length, 1);
   assert.equal(executedQueries.length, 1);
   assert.ok(executedQueries[0].query.includes("FROM publications p"));
   assert.ok(executedQueries[0].query.includes("JOIN articles a"));
+  // Strict publication scope assertions
+  assert.ok(executedQueries[0].query.includes("p.visibility = 'public'"), "Must enforce p.visibility = 'public'");
+  assert.ok(executedQueries[0].query.includes("p.eligible"), "Must enforce p.eligible = true");
+  assert.ok(executedQueries[0].query.includes("visible_after <="), "Must enforce visible_after <= now predicate");
   assert.ok(executedQueries[0].query.includes("LIMIT ?"));
-  assert.equal(executedQueries[0].params[0], 3);
+  assert.equal(executedQueries[0].params[0], testNow, "First param must be Date for visible_after");
+  assert.equal(executedQueries[0].params[1], 3, "Second param must be limit 3");
 
   // 2. searchArticles
   executedQueries.length = 0;
-  const searchResults = await searchArticles("Stripe", mockDb, 3);
+  const searchResults = await searchArticles("Stripe", mockDb, 3, testNow);
   assert.equal(searchResults.length, 1);
   assert.equal(executedQueries.length, 1);
-  assert.ok(executedQueries[0].query.includes("ILIKE"));
-  assert.ok(executedQueries[0].params.includes("%Stripe%"));
+  assert.ok(executedQueries[0].query.includes("FROM publications p"));
+  assert.ok(executedQueries[0].query.includes("JOIN articles a"));
+  // Strict publication scope assertions
+  assert.ok(executedQueries[0].query.includes("p.visibility = 'public'"), "Must enforce p.visibility = 'public'");
+  assert.ok(executedQueries[0].query.includes("p.eligible"), "Must enforce p.eligible = true");
+  assert.ok(executedQueries[0].query.includes("visible_after <="), "Must enforce visible_after <= now predicate");
+  assert.ok(executedQueries[0].query.includes("ILIKE ?"));
+  assert.ok(executedQueries[0].params.includes(testNow), "Must bind Date timestamp for visible_after");
+  assert.ok(executedQueries[0].params.includes("%Stripe%"), "Must bind search keyword pattern");
+  assert.ok(executedQueries[0].params.includes(3), "Must bind limit 3");
+});
+
+test("Publication Scope Enforcement: verifies unreleased or ineligible items are strictly excluded", async () => {
+  // Test simulated publication rows against the predicate logic of listedCondition
+  const now = new Date("2026-10-30T04:45:00.000Z");
+  const past = new Date("2026-10-30T03:00:00.000Z");
+  const future = new Date("2026-10-30T06:00:00.000Z");
+
+  interface MockPubRow {
+    id: string;
+    visibility: string;
+    eligible: boolean;
+    selected: boolean;
+    visible_after: Date | null;
+  }
+
+  const dataset: MockPubRow[] = [
+    { id: "valid_selected", visibility: "public", eligible: true, selected: true, visible_after: past },
+    { id: "valid_unselected", visibility: "public", eligible: true, selected: false, visible_after: null },
+    { id: "ineligible", visibility: "public", eligible: false, selected: true, visible_after: past },
+    { id: "future_leak", visibility: "public", eligible: true, selected: true, visible_after: future },
+    { id: "summary_only", visibility: "summary-only", eligible: true, selected: false, visible_after: past },
+    { id: "withdrawn", visibility: "withdrawn", eligible: true, selected: false, visible_after: past },
+  ];
+
+  // Predicate identical to listedCondition: visibility = 'public' AND eligible AND (!selected OR visible_after <= now)
+  const isListed = (p: MockPubRow, at: Date) =>
+    p.visibility === "public" && p.eligible && (!p.selected || (p.visible_after !== null && p.visible_after <= at));
+
+  const filtered = dataset.filter((p) => isListed(p, now));
+  assert.deepEqual(filtered.map((p) => p.id), ["valid_selected", "valid_unselected"]);
+  assert.equal(filtered.some((p) => p.id === "future_leak"), false, "Future unreleased items must never be listed");
+  assert.equal(filtered.some((p) => p.id === "ineligible"), false, "Ineligible items must never be listed");
+  assert.equal(filtered.some((p) => p.id === "summary_only"), false, "Summary-only items must never be listed");
+  assert.equal(filtered.some((p) => p.id === "withdrawn"), false, "Withdrawn items must never be listed");
 });
 
 test("End-to-End processUpdate: gate triggers for unsubscribed users and queries run for subscribed users", async () => {

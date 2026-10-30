@@ -1,5 +1,6 @@
 import { existsSync, readFileSync } from "node:fs";
 import { sql, type Db } from "../db.ts";
+import { listedCondition } from "../publication/scope.ts";
 
 export const DEFAULT_TOKEN_PATH = "/home/louis/.keys/telegram_indie_radar_bot_token";
 export const DEFAULT_CHANNEL_ID = "@IndieRadarPro";
@@ -252,13 +253,18 @@ export function getStartHelpMessage(siteUrl = DEFAULT_SITE_URL, channelUrl = DEF
 /**
  * Database Query: fetch top N articles from recent public publications.
  * Zero multiple SQL statements, single prepared statement.
+ * Strictly enforces publication read-layer scope via listedCondition(now) from packages/backend/src/publication/scope.ts.
  */
-export async function fetchTodayArticles(db: Db = sql, limit = 3): Promise<ArticleResult[]> {
+export async function fetchTodayArticles(
+  db: Db = sql,
+  limit = 3,
+  now: Date = new Date()
+): Promise<ArticleResult[]> {
   const rows = await db<ArticleResult[]>`
     SELECT p.title, p.summary, p.url, p.score, a.excerpt
     FROM publications p
     JOIN articles a ON a.id = p.article_id
-    WHERE p.visibility = 'public'
+    WHERE ${listedCondition(now)}
     ORDER BY coalesce(p.published_at, p.timeline_at, p.discovered_at) DESC
     LIMIT ${limit}
   `;
@@ -274,14 +280,20 @@ export async function fetchTodayArticles(db: Db = sql, limit = 3): Promise<Artic
 /**
  * Database Query: case-insensitive search on article titles and excerpts.
  * Zero multiple SQL statements, single prepared statement.
+ * Strictly enforces publication read-layer scope via listedCondition(now) from packages/backend/src/publication/scope.ts.
  */
-export async function searchArticles(keyword: string, db: Db = sql, limit = 3): Promise<ArticleResult[]> {
+export async function searchArticles(
+  keyword: string,
+  db: Db = sql,
+  limit = 3,
+  now: Date = new Date()
+): Promise<ArticleResult[]> {
   const pattern = `%${keyword}%`;
   const rows = await db<ArticleResult[]>`
     SELECT p.title, p.summary, p.url, p.score, a.excerpt
     FROM publications p
     JOIN articles a ON a.id = p.article_id
-    WHERE p.visibility = 'public'
+    WHERE ${listedCondition(now)}
       AND (
         p.title ILIKE ${pattern}
         OR coalesce(a.excerpt, '') ILIKE ${pattern}
