@@ -52,6 +52,10 @@ export function formatTelegramPost(opts: TelegramPostOptions): string {
     parts.push(`🔗 体验/源码：${opts.url}`);
   }
   
+  // Referral footer
+  parts.push("");
+  parts.push("📡 订阅频道：@IndieRadarPro");
+
   return parts.join("\n");
 }
 

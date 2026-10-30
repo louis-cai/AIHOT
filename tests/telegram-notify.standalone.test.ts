@@ -39,6 +39,16 @@ test("formatTelegramPost: correctly appends URL into text body when present", ()
     formatted.includes("🔗 体验/源码：https://carrierexplode.com/"),
     "Message text body must contain clean link line '🔗 体验/源码：${opts.url}'"
   );
+
+  // 6. Verify referral channel footer is always appended at the end
+  assert.ok(
+    formatted.includes("📡 订阅频道：@IndieRadarPro"),
+    "Message text body must contain referral channel footer"
+  );
+  assert.ok(
+    formatted.endsWith("📡 订阅频道：@IndieRadarPro"),
+    "Referral channel footer must appear at the very bottom"
+  );
 });
 
 test("formatTelegramPost: formats message text properly when URL is absent", () => {
@@ -56,6 +66,16 @@ test("formatTelegramPost: formats message text properly when URL is absent", () 
   assert.ok(!formatted.includes("🔗 体验/源码："), "Must not include link header when url is null");
   assert.ok(formatted.includes("🚀 *Another Tool*"));
   assert.ok(formatted.includes("#工具"));
+
+  // Verify referral channel footer is appended even when URL is absent
+  assert.ok(
+    formatted.includes("📡 订阅频道：@IndieRadarPro"),
+    "Message text body must contain referral channel footer when URL is absent"
+  );
+  assert.ok(
+    formatted.endsWith("📡 订阅频道：@IndieRadarPro"),
+    "Referral channel footer must appear at the very bottom when URL is absent"
+  );
 });
 
 test("Payload construction: Telegram payload must NOT include reply_markup", () => {
@@ -120,6 +140,8 @@ test("External calls: sendTelegramPost sends valid payload without reply_markup 
 
     assert.equal(receivedBody.chat_id, "@IndieRadarPro");
     assert.ok(receivedBody.text.includes("🔗 体验/源码：https://carrierexplode.com/"));
+    assert.ok(receivedBody.text.includes("📡 订阅频道：@IndieRadarPro"));
+    assert.ok(receivedBody.text.endsWith("📡 订阅频道：@IndieRadarPro"));
     assert.ok(
       !("reply_markup" in receivedBody),
       "Transmitted request body to Telegram must NOT include reply_markup"
