@@ -152,6 +152,7 @@ export async function pushSelected(articleId: string, now = new Date()): Promise
             summaryZh: r.summary ?? "",
             reasonZh: r.reason,
             url: r.url,
+            itemUrl: `https://radar.everythingisok.top/items/${articleId}`,
           });
           if (tgRes.ok) {
             await sql`

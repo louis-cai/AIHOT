@@ -15,6 +15,7 @@ export interface TelegramPostOptions {
   reasonZh?: string | null;
   tags?: string[];
   url?: string | null;
+  itemUrl?: string | null;
   apiEndpoint?: string;
 }
 
@@ -51,6 +52,12 @@ export function formatTelegramPost(opts: TelegramPostOptions): string {
     parts.push("");
     parts.push(`🔗 体验/源码：${opts.url}`);
   }
+
+  // Item page on the web (replaces the native "Leave a comment" button)
+  if (opts.itemUrl) {
+    parts.push("");
+    parts.push(`📖 完整情报：${opts.itemUrl}`);
+  }
   
   // Referral footer
   parts.push("");
@@ -66,12 +73,18 @@ function escapeMarkdown(text: string): string {
 
 export function buildTelegramPayload(opts: TelegramPostOptions): Record<string, unknown> {
   const text = formatTelegramPost(opts);
-  return {
+  const payload: Record<string, unknown> = {
     chat_id: opts.chatId,
     text,
     parse_mode: "Markdown",
     disable_web_page_preview: false,
   };
+  if (opts.itemUrl) {
+    payload.reply_markup = {
+      inline_keyboard: [[{ text: "🌐 完整情报与讨论", url: opts.itemUrl }]],
+    };
+  }
+  return payload;
 }
 
 export async function sendTelegramPost(opts: TelegramPostOptions): Promise<{ ok: boolean; messageId?: number; error?: string }> {
