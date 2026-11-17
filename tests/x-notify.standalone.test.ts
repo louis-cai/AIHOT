@@ -30,6 +30,7 @@ import {
   postTweetViaBuffer,
 } from "@aihot/backend/notify/x";
 import { mirrorToX } from "@aihot/backend/notify/selected";
+import { itemUrl } from "@aihot/backend/publication/links";
 
 test("Language detection: correctly detects Chinese content across sources and heuristics", () => {
   // 1. Source is V2EX
@@ -254,7 +255,7 @@ test("Tweet formatting: Target A (Personal) and Target B (Brand) match specifica
   assert.ok(brandTweetWithAuthor.includes("Decoding carrier settings for iPhone, Pixel, and Galaxy."));
   assert.ok(brandTweetWithAuthor.includes("Key takeaway: Consolidates fragmented telecom configurations into an actionable utility."));
   assert.ok(brandTweetWithAuthor.includes("Built by @carrier_dev"));
-  assert.ok(brandTweetWithAuthor.includes("🔗 Read more: https://radar.everythingisok.top/items/art_123456"));
+  assert.ok(brandTweetWithAuthor.includes(`🔗 Read more: ${itemUrl("art_123456")}`), "the read-more link is the site's configured item address");
   assert.ok(brandTweetWithAuthor.length <= 280, `Brand tweet length (${brandTweetWithAuthor.length}) must be <= 280`);
 
   // Target B: Brand format without author handle
@@ -265,7 +266,7 @@ test("Tweet formatting: Target A (Personal) and Target B (Brand) match specifica
     articleId: "art_123456",
   });
   assert.ok(!brandTweetNoAuthor.includes("Built by @"), "Must not include Built by @ if handle is missing");
-  assert.ok(brandTweetNoAuthor.includes("🔗 Read more: https://radar.everythingisok.top/items/art_123456"));
+  assert.ok(brandTweetNoAuthor.includes(`🔗 Read more: ${itemUrl("art_123456")}`));
 });
 
 test("Tweet length & progressive truncation: stays within 280 character limit on oversized content", () => {

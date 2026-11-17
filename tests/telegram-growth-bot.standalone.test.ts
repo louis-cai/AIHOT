@@ -12,6 +12,7 @@ import {
   fetchTodayArticles,
   searchArticles,
   processUpdate,
+  DEFAULT_SITE_URL,
   type BotContext,
   type TelegramUpdate,
 } from "@aihot/backend/bot/query-bot";
@@ -170,8 +171,8 @@ test("Gate Message & Start Message: verifies mandatory wording and inline keyboa
   assert.ok(Array.isArray(startKeyboard));
   const channelBtn = startKeyboard.flat().find((b: any) => b.url === "https://t.me/IndieRadarPro");
   assert.ok(channelBtn, "Start message must have channel button");
-  const siteBtn = startKeyboard.flat().find((b: any) => b.url?.includes("radar.everythingisok.top"));
-  assert.ok(siteBtn, "Start message must have website button");
+  const siteBtn = startKeyboard.flat().find((b: any) => b.url === DEFAULT_SITE_URL);
+  assert.ok(siteBtn, `Start message must have a website button pointing at ${DEFAULT_SITE_URL}`);
 });
 
 test("Formatting: formatTodayArticles and formatSearchResults format output cleanly", () => {

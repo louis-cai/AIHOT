@@ -3,6 +3,7 @@
 import crypto from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import { sql } from "../db.ts";
+import { itemUrl } from "../publication/links.ts";
 import { detectXAuthor, type XAuthorMetadata, type XAuthorResult } from "./x-author.ts";
 
 export const X_CREDENTIALS_PATHS = {
@@ -156,7 +157,7 @@ export function formatBrandTweet(opts: {
 }): string {
   const handle = opts.xHandle ? opts.xHandle.replace(/^@/, "").trim() : null;
   const builtBy = handle ? `\nBuilt by @${handle}` : "";
-  const footer = `\n\n🔗 Read more: https://radar.everythingisok.top/items/${opts.articleId}`;
+  const footer = `\n\n🔗 Read more: ${itemUrl(opts.articleId)}`;
 
   let title = opts.title.trim();
   let oneLine = opts.oneLine.trim();

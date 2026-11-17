@@ -1,4 +1,5 @@
 import { sql } from "@aihot/backend/db";
+import { config } from "@aihot/backend/config";
 import { sendDiscordPost } from "@aihot/backend/notify/discord";
 import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
 import { spawnSync } from "node:child_process";
@@ -76,7 +77,7 @@ Tone & Style Rules:
    - For website links, use clean Markdown.
    - Minimal footer:
    ---
-   *Curated daily by [Indie Radar](https://radar.everythingisok.top) · Telegram channel: @IndieRadarPro*
+   *Curated daily by [Indie Radar](${config.siteUrl}) · Telegram channel: @IndieRadarPro*
 
 Output strictly valid JSON with two fields:
 {

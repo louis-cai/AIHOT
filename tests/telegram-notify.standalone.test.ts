@@ -9,6 +9,7 @@ import {
   recordTelegramDelivery,
   ensureTelegramNotifyTarget,
 } from "@aihot/backend/notify/telegram";
+import { itemUrl } from "@aihot/backend/publication/links";
 
 test("formatTelegramPost: correctly appends URL into text body when present", () => {
   const postWithUrl = {
@@ -87,16 +88,16 @@ test("formatTelegramPost: correctly appends itemUrl line before subscription foo
     reasonZh: "实用工具",
     tags: ["出海"],
     url: "https://carrierexplode.com/",
-    itemUrl: "https://radar.everythingisok.top/items/art_123",
+    itemUrl: itemUrl("art_123"),
   };
 
   const formatted = formatTelegramPost(postWithItemUrl);
 
   assert.ok(formatted.includes("🔗 体验/源码：https://carrierexplode.com/"));
-  assert.ok(formatted.includes("📖 完整情报：https://radar.everythingisok.top/items/art_123"));
+  assert.ok(formatted.includes(`📖 完整情报：${itemUrl("art_123")}`));
   assert.ok(formatted.endsWith("📡 订阅频道：@IndieRadarPro"));
 
-  const itemIdx = formatted.indexOf("📖 完整情报：https://radar.everythingisok.top/items/art_123");
+  const itemIdx = formatted.indexOf(`📖 完整情报：${itemUrl("art_123")}`);
   const footerIdx = formatted.indexOf("📡 订阅频道：@IndieRadarPro");
   assert.ok(itemIdx >= 0 && footerIdx > itemIdx, "itemUrl line must precede subscription footer");
 });
@@ -109,7 +110,7 @@ test("Payload construction: Telegram payload includes reply_markup with itemUrl"
     reasonZh: "Test reason",
     tags: ["出海"],
     url: "https://example.com/project",
-    itemUrl: "https://radar.everythingisok.top/items/test123",
+    itemUrl: itemUrl("test123"),
   };
 
   const payload = buildTelegramPayload(post);
@@ -122,7 +123,7 @@ test("Payload construction: Telegram payload includes reply_markup with itemUrl"
   assert.equal(replyMarkup.inline_keyboard.length, 1, "Exactly one button row");
   assert.equal(replyMarkup.inline_keyboard[0].length, 1, "Exactly one button in the row");
   assert.equal(replyMarkup.inline_keyboard[0][0].text, "🌐 完整情报与讨论");
-  assert.equal(replyMarkup.inline_keyboard[0][0].url, "https://radar.everythingisok.top/items/test123");
+  assert.equal(replyMarkup.inline_keyboard[0][0].url, itemUrl("test123"));
 });
 
 test("Payload construction: Telegram payload without itemUrl does NOT include reply_markup", () => {
@@ -177,7 +178,7 @@ test("External calls: sendTelegramPost sends valid payload with reply_markup to 
       summaryZh: "【这是什么】运营商配置工具",
       reasonZh: "实用工具",
       url: "https://carrierexplode.com/",
-      itemUrl: "https://radar.everythingisok.top/items/carrier-explode",
+      itemUrl: itemUrl("carrier-explode"),
       apiEndpoint: mockApiUrl,
     });
 
@@ -188,7 +189,7 @@ test("External calls: sendTelegramPost sends valid payload with reply_markup to 
 
     assert.equal(receivedBody.chat_id, "@IndieRadarPro");
     assert.ok(receivedBody.text.includes("🔗 体验/源码：https://carrierexplode.com/"));
-    assert.ok(receivedBody.text.includes("📖 完整情报：https://radar.everythingisok.top/items/carrier-explode"));
+    assert.ok(receivedBody.text.includes(`📖 完整情报：${itemUrl("carrier-explode")}`));
     assert.ok(receivedBody.text.includes("📡 订阅频道：@IndieRadarPro"));
     assert.ok(receivedBody.text.endsWith("📡 订阅频道：@IndieRadarPro"));
 
@@ -202,7 +203,7 @@ test("External calls: sendTelegramPost sends valid payload with reply_markup to 
     assert.equal(replyMarkup.inline_keyboard.length, 1, "Exactly one button row");
     assert.equal(replyMarkup.inline_keyboard[0].length, 1, "Exactly one button in the row");
     assert.equal(replyMarkup.inline_keyboard[0][0].text, "🌐 完整情报与讨论");
-    assert.equal(replyMarkup.inline_keyboard[0][0].url, "https://radar.everythingisok.top/items/carrier-explode");
+    assert.equal(replyMarkup.inline_keyboard[0][0].url, itemUrl("carrier-explode"));
   } finally {
     server.closeAllConnections();
     await new Promise<void>((resolve) => server.close(() => resolve()));

@@ -55,7 +55,7 @@ async function rows(): Promise<string[][]> {
 
 test("a click is logged before the reader is redirected to the channel", async () => {
   const res = await send("/tg?src=home_block", "GET", {
-    Referer: "https://radar.everythingisok.top/",
+    Referer: "https://indieradar.cc/",
     "User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 14_0) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36 Edg/130.0.0.0 Trailing",
   });
   assert.equal(res.status, 302);
@@ -67,7 +67,7 @@ test("a click is logged before the reader is redirected to the channel", async (
   assert.ok(row, "the click wrote a row");
   const [at, src, referer, ipHash, userAgent] = row;
   assert.equal(src, "home_block");
-  assert.equal(referer, "https://radar.everythingisok.top/");
+  assert.equal(referer, "https://indieradar.cc/");
   assert.match(ipHash!, /^[0-9a-f]{16}$/, "the address is kept as a short digest, never in the clear");
   assert.equal(userAgent!.length, 120, "the user agent is cut to 120 characters");
   assert.match(at!, /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/, "the timestamp is ISO 8601");

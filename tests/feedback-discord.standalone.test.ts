@@ -16,7 +16,7 @@ test("sendFeedbackToDiscord skips silently when DISCORD_BOT_TOKEN is unset or em
       id: 1,
       content: "Test feedback without token",
       email: "test@example.com",
-      page_url: "https://radar.everythingisok.top",
+      page_url: "https://indieradar.cc",
       created_at: new Date(),
     });
     assert.deepEqual(res, { ok: true, error: "no_token" });
@@ -76,7 +76,7 @@ test("sendFeedbackToDiscord sends rich embed to Discord REST API with correct pa
         id: 42,
         content: "用户体验极佳，希望增加深色模式切换！",
         email: "indie@example.com",
-        page_url: "https://radar.everythingisok.top/feedback",
+        page_url: "https://indieradar.cc/feedback",
         created_at: createdAt,
       },
       { apiBase }
@@ -101,7 +101,7 @@ test("sendFeedbackToDiscord sends rich embed to Discord REST API with correct pa
 
     assert.deepEqual(embed.fields, [
       { name: "📧 邮箱", value: "indie@example.com", inline: true },
-      { name: "🔗 页面", value: "https://radar.everythingisok.top/feedback", inline: true },
+      { name: "🔗 页面", value: "https://indieradar.cc/feedback", inline: true },
     ]);
   } finally {
     server.closeAllConnections();

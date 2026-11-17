@@ -1,4 +1,5 @@
 import { readFileSync, existsSync } from "node:fs";
+import { siteUrl } from "../publication/links.ts";
 
 let webhookUrl: string | null = null;
 try {
@@ -44,17 +45,17 @@ export async function sendDiscordPost(opts: DiscordPostOptions): Promise<{ ok: b
 
   const payload = {
     username: "Indie Radar",
-    avatar_url: "https://radar.everythingisok.top/icon-192.png",
+    avatar_url: siteUrl("/icon-192.png"),
     embeds: [
       {
         title: `🚀 ${opts.titleZh}`,
-        url: opts.url || "https://radar.everythingisok.top",
+        url: opts.url || siteUrl("/"),
         description: opts.summaryZh,
         fields,
         color: 6514929, // Electric Indigo #6366f1
         footer: {
           text: "Indie Radar · 出海与独立开发情报站",
-          icon_url: "https://radar.everythingisok.top/icon.png"
+          icon_url: siteUrl("/icon.png")
         },
         timestamp: new Date().toISOString()
       }

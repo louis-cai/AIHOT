@@ -2,6 +2,7 @@
 // back concurrent duplicates until grouping settles the fact, and the fact (or the article when it
 // has none) is the dedupe identity per target. Old, backfilled or silenced items are never pushed.
 import { sql } from "../db.ts";
+import { itemUrl as itemLink } from "../publication/links.ts";
 import { sha256 } from "../lib/ids.ts";
 import { deliverContent } from "./deliver.ts";
 import { selectedContent } from "./selected-content.ts";
@@ -152,7 +153,7 @@ export async function pushSelected(articleId: string, now = new Date()): Promise
             summaryZh: r.summary ?? "",
             reasonZh: r.reason,
             url: r.url,
-            itemUrl: `https://radar.everythingisok.top/items/${articleId}`,
+            itemUrl: itemLink(articleId),
           });
           if (tgRes.ok) {
             await sql`

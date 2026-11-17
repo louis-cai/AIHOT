@@ -1,4 +1,5 @@
 import { sendTelegramPost } from "@aihot/backend/notify/telegram";
+import { itemUrl } from "@aihot/backend/publication/links";
 import { closeDb } from "@aihot/backend/db";
 
 async function main() {
@@ -11,7 +12,7 @@ async function main() {
     reasonZh: "作者把分散在各大手机品牌里的 carrier settings 持续归档并提供解码说明，是小众痛点做成实用工具的参考。",
     tags: ["新出海产品", "开源神器"],
     url: "https://carrierexplode.com/",
-    itemUrl: "https://radar.everythingisok.top/items/demo-article-id"
+    itemUrl: itemUrl("demo-article-id")
   };
 
   console.log("Sending real article card to", channel);

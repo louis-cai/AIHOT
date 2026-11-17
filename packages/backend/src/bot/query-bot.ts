@@ -1,11 +1,13 @@
 import { existsSync, readFileSync } from "node:fs";
+import { config } from "../config.ts";
 import { sql, type Db } from "../db.ts";
 import { listedCondition } from "../publication/scope.ts";
 
 export const DEFAULT_TOKEN_PATH = "/home/louis/.keys/telegram_indie_radar_bot_token";
 export const DEFAULT_CHANNEL_ID = "@IndieRadarPro";
 export const DEFAULT_BOT_USERNAME = "Indie_RadarBot";
-export const DEFAULT_SITE_URL = "https://radar.everythingisok.top";
+/** The bot's links name the site's configured address, the same one every other exit uses. */
+export const DEFAULT_SITE_URL = config.siteUrl;
 export const DEFAULT_CHANNEL_URL = "https://t.me/IndieRadarPro";
 
 export interface TelegramUser {
