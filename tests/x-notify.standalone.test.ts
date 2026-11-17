@@ -32,6 +32,11 @@ import {
 import { mirrorToX } from "@aihot/backend/notify/selected";
 import { itemUrl } from "@aihot/backend/publication/links";
 
+// This file exercises the real send path, and every address below is a local stub: it opens the live gate
+// for itself, exactly as a deployment does with NOTIFY_LIVE=1. The default refusal is covered separately
+// in tests/notify-live-gate.standalone.test.ts.
+process.env.NOTIFY_LIVE = "1";
+
 test("Language detection: correctly detects Chinese content across sources and heuristics", () => {
   // 1. Source is V2EX
   assert.equal(

@@ -11,6 +11,11 @@ import {
 } from "@aihot/backend/notify/telegram";
 import { itemUrl } from "@aihot/backend/publication/links";
 
+// This file exercises the real send path, and every address below is a local stub: it opens the live gate
+// for itself, exactly as a deployment does with NOTIFY_LIVE=1. The default refusal is covered separately
+// in tests/notify-live-gate.standalone.test.ts.
+process.env.NOTIFY_LIVE = "1";
+
 test("formatTelegramPost: correctly appends URL into text body when present", () => {
   const postWithUrl = {
     chatId: "@IndieRadarPro",

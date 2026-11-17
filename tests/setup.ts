@@ -18,6 +18,10 @@ process.env.SESSION_SECRET ??= "test-session-secret-0123456789";
 process.env.IMG_PROXY_SIGN_SECRET ??= "test-img-secret-0123456789";
 process.env.FEISHU_CONTENT_PUSH_ENABLED = "false";
 process.env.INDEXNOW_SUBMIT_ENABLED = "false";
+// A test run sends nothing to a public channel: every sender refuses while this is not "1". A file that
+// exercises a real send points it at a local stub and sets NOTIFY_LIVE=1 for itself (tests/notify-live-gate.standalone.test.ts
+// covers the refusal).
+process.env.NOTIFY_LIVE = "0";
 process.env.LOG_LEVEL ??= "error";
 // Paid providers are local stubs in these tests: calls and collection may run (the valves default off).
 process.env.MODEL_CALLS_ENABLED ??= "true";

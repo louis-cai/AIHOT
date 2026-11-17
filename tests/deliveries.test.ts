@@ -10,6 +10,8 @@ import { closeDb, sql } from "@aihot/backend/db";
 import { deliverContent, resendDelivery } from "@aihot/backend/notify/deliver";
 import { pushSelected } from "@aihot/backend/notify/selected";
 
+// The webhook address below is replaced in-process by a stub: it opens the live gate for itself.
+process.env.NOTIFY_LIVE = "1";
 const T = tag();
 const TARGET = `test-delivery-${T}`;
 const WEBHOOK = "https://delivery.invalid/test";

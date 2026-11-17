@@ -8,6 +8,9 @@ import {
   DISCORD_FEEDBACK_CHANNEL_ID,
 } from "@aihot/backend/notify/feedback-discord";
 
+// Every address below is a local stub: the file opens the live gate for itself, as a deployment does.
+process.env.NOTIFY_LIVE = "1";
+
 test("sendFeedbackToDiscord skips silently when DISCORD_BOT_TOKEN is unset or empty", async () => {
   const originalToken = process.env.DISCORD_BOT_TOKEN;
   try {

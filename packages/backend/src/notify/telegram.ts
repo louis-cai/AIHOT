@@ -1,5 +1,7 @@
 import { readFileSync, existsSync } from "node:fs";
 import { sql } from "../db.ts";
+import { config } from "../config.ts";
+import { GATE_OFF_REASON, liveSendAllowed, suppressed } from "./live-gate.ts";
 
 let token: string | null = null;
 try {
@@ -87,7 +89,32 @@ export function buildTelegramPayload(opts: TelegramPostOptions): Record<string, 
   return payload;
 }
 
-export async function sendTelegramPost(opts: TelegramPostOptions): Promise<{ ok: boolean; messageId?: number; error?: string }> {
+/** The host of a URL in lower case, or null when it is not a URL we can read. */
+export function hostOf(url: string): string | null {
+  try {
+    return new URL(url).host.toLowerCase();
+  } catch {
+    return null;
+  }
+}
+
+/** Whether a card's item address points at this site (SITE_URL), not merely at some URL. */
+export function onSiteHost(itemUrl: string, siteUrl: string = config.siteUrl): boolean {
+  const host = hostOf(itemUrl);
+  return host !== null && host === hostOf(siteUrl);
+}
+
+export async function sendTelegramPost(opts: TelegramPostOptions): Promise<{ ok: boolean; messageId?: number; error?: string; suppressed?: boolean; reason?: string }> {
+  // First gate: this process may not send at all unless it was started with NOTIFY_LIVE=1.
+  if (!liveSendAllowed()) return suppressed("telegram", GATE_OFF_REASON);
+
+  // Second gate: the card may only link to this site. A foreign host means a stale SITE_URL or a fixture
+  // address, and such a card must not reach the public channel.
+  if (opts.itemUrl && !onSiteHost(opts.itemUrl)) {
+    const gate = suppressed("telegram", `itemUrl host ${hostOf(opts.itemUrl)} is not the site host ${hostOf(config.siteUrl)}`);
+    return { ok: false, error: gate.reason };
+  }
+
   if (!token && !opts.apiEndpoint) {
     return { ok: false, error: "Missing Telegram Bot Token in ~/.keys/telegram_indie_radar_bot_token" };
   }

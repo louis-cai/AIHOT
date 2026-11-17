@@ -7,6 +7,7 @@ import path from "node:path";
 import { beijingDate, beijingTime } from "@aihot/contracts/time";
 import { config, credential } from "../config.ts";
 import { sql } from "../db.ts";
+import { GATE_OFF_REASON, liveSendAllowed, suppressed } from "./live-gate.ts";
 
 const API = "https://open.feishu.cn/open-apis";
 
@@ -47,7 +48,13 @@ async function uploadImage(data: Buffer, filename: string): Promise<string> {
   return json.data.image_key;
 }
 
-async function sendToChat(chatId: string, msgType: "text" | "post" | "interactive", content: unknown): Promise<string> {
+async function sendToChat(chatId: string, msgType: "text" | "post" | "interactive", content: unknown): Promise<{ messageId: string; suppressed: boolean }> {
+  // Denied by default: no token is fetched and no message is posted without NOTIFY_LIVE=1.
+  if (!liveSendAllowed()) {
+    suppressed("feishu", GATE_OFF_REASON);
+    return { messageId: "", suppressed: true };
+  }
+
   const res = await fetch(`${API}/im/v1/messages?receive_id_type=chat_id`, {
     method: "POST",
     headers: { "content-type": "application/json", authorization: `Bearer ${await tenantToken()}` },
@@ -56,7 +63,7 @@ async function sendToChat(chatId: string, msgType: "text" | "post" | "interactiv
   });
   const json = (await res.json()) as { code: number; data?: { message_id: string }; msg?: string };
   if (json.code !== 0) throw new Error(`feishu send: ${json.msg}`);
-  return json.data?.message_id ?? "";
+  return { messageId: json.data?.message_id ?? "", suppressed: false };
 }
 
 // Operations alerts
@@ -129,8 +136,9 @@ export async function sendAlert(title: string, lines: string[]): Promise<"sent" 
   }
   const chat = credential("integrations", "FEISHU_ALERT_CHAT_ID") ?? credential("integrations", "FEISHU_INTERNAL_CHAT_ID");
   if (!chat) return "disabled";
-  await sendToChat(chat, "text", { text });
-  return "sent";
+  const sent = await sendToChat(chat, "text", { text });
+  // "disabled" is the answer for every environment that does not send; a shut gate is one of them.
+  return sent.suppressed ? "disabled" : "sent";
 }
 
 /** A screenshot that still cannot be uploaded this long after the feedback is given up: the text goes without it. */
@@ -175,6 +183,11 @@ export async function forwardFeedbackToFeishu(id: number): Promise<"sent" | "dis
   if (!feishuInternalEnabled()) return "disabled";
   const chat = credential("integrations", "FEISHU_INTERNAL_CHAT_ID");
   if (!chat) return "disabled";
+  // Before the screenshot is uploaded: a shut gate must not spend an upload on a message that stays here.
+  if (!liveSendAllowed()) {
+    suppressed("feishu", GATE_OFF_REASON);
+    return "disabled";
+  }
   const [fb] = await sql<{ id: number; content: string; email: string | null; note: string | null; page_url: string | null; screenshot_key: string | null; created_at: Date }[]>`
     SELECT id, content, email, note, page_url, screenshot_key, created_at FROM feedback WHERE id = ${id} AND forwarded_at IS NULL`;
   if (!fb) return "disabled";
@@ -188,7 +201,8 @@ export async function forwardFeedbackToFeishu(id: number): Promise<"sent" | "dis
     if (fb.note) paragraphs.push([{ tag: "text", text: fb.note }]);
     if (shot.imageKey) paragraphs.push([{ tag: "img", image_key: shot.imageKey }]);
     else if (shot.note) paragraphs.push([{ tag: "text", text: shot.note }]);
-    await sendToChat(chat, "post", { zh_cn: { title: `反馈 #${fb.id}`, content: paragraphs } });
+    const sent = await sendToChat(chat, "post", { zh_cn: { title: `反馈 #${fb.id}`, content: paragraphs } });
+    if (sent.suppressed) return "disabled";
     await sql`UPDATE feedback SET forwarded_at = now(), forward_error = NULL WHERE id = ${id}`;
     return "sent";
   } catch (error) {
@@ -198,7 +212,13 @@ export async function forwardFeedbackToFeishu(id: number): Promise<"sent" | "dis
 }
 
 /** Custom-bot webhook for content groups (selected cards and other pushes). */
-export async function postWebhook(url: string, card: unknown): Promise<{ status: "sent" | "failed" | "unknown"; body: string }> {
+export async function postWebhook(url: string, card: unknown): Promise<{ status: "sent" | "failed" | "unknown" | "skipped"; body: string; suppressed?: boolean }> {
+  // Denied by default like every other sender. "skipped" is the honest answer: nothing left the process,
+  // so the delivery is neither sent nor a failure that needs a retry.
+  if (!liveSendAllowed()) {
+    const gate = suppressed("feishu-webhook", GATE_OFF_REASON);
+    return { status: "skipped", body: gate.reason, suppressed: true };
+  }
   const res = await fetch(url, {
     method: "POST",
     headers: { "content-type": "application/json" },

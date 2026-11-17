@@ -16,6 +16,9 @@ import { forwardFeedbackToFeishu } from "@aihot/backend/notify/feishu";
 import { forwardPendingFeedback, submitFeedback } from "@aihot/backend/operations/feedback";
 import { dailyRetention } from "@aihot/backend/operations/retention";
 
+// Every Feishu address below goes to the stub this file installs: it opens the live gate for itself.
+process.env.NOTIFY_LIVE = "1";
+
 const T = tag();
 config.dataDir = mkdtempSync(path.join(tmpdir(), "aihot-feedback-"));
 process.env.FEISHU_APP_ID = "test-app";

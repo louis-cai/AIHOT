@@ -1,3 +1,5 @@
+import { GATE_OFF_REASON, liveSendAllowed, suppressed } from "./live-gate.ts";
+
 export const DISCORD_FEEDBACK_CHANNEL_ID = "1561955776686333992";
 
 export interface FeedbackDiscordPayload {
@@ -16,7 +18,10 @@ export interface SendFeedbackDiscordOptions {
 export async function sendFeedbackToDiscord(
   fb: FeedbackDiscordPayload,
   options?: SendFeedbackDiscordOptions
-): Promise<{ ok: boolean; error?: string }> {
+): Promise<{ ok: boolean; error?: string; suppressed?: boolean; reason?: string }> {
+  // Denied by default: a test run must not post into the feedback channel.
+  if (!liveSendAllowed()) return suppressed("discord-feedback", GATE_OFF_REASON);
+
   const token = process.env.DISCORD_BOT_TOKEN;
   if (!token || !token.trim()) {
     return { ok: true, error: "no_token" };

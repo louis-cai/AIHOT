@@ -9,6 +9,8 @@ import { buildApp } from "../apps/api/src/app.ts";
 
 const T = tag();
 const TARGET = `test-delivery-${T}`;
+// The webhook address below is replaced in-process by a stub: it opens the live gate for itself.
+process.env.NOTIFY_LIVE = "1";
 const app = await buildApp();
 let sent = 0;
 const realFetch = globalThis.fetch;

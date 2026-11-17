@@ -161,12 +161,19 @@ export async function pushSelected(articleId: string, now = new Date()): Promise
               VALUES ('telegram-content', 'content', 'log', true, 'Telegram @IndieRadarPro')
               ON CONFLICT (key) DO UPDATE SET enabled = true
             `;
+            // A suppressed send reached nobody: record it as skipped, so it never starts the cooldown and
+            // the deliveries table does not claim the channel got this article.
             await sql`
-              INSERT INTO deliveries (target_key, subject_kind, subject_id, dedupe_key, status, sent_at)
-              VALUES ('telegram-content', 'selected', ${articleId}, ${tgDedupe}, 'sent', now())
+              INSERT INTO deliveries (target_key, subject_kind, subject_id, dedupe_key, status, sent_at, response)
+              VALUES ('telegram-content', 'selected', ${articleId}, ${tgDedupe},
+                ${tgRes.suppressed ? "skipped" : "sent"}, ${tgRes.suppressed ? null : now}, ${tgRes.suppressed ? (tgRes.reason ?? null) : null})
               ON CONFLICT (target_key, dedupe_key) DO NOTHING
             `;
-            console.log(`[Telegram] Pushed selected article ${articleId}: ${r.title} (msg: ${tgRes.messageId})`);
+            console.log(
+              tgRes.suppressed
+                ? `[Telegram] Suppressed selected article ${articleId}: ${r.title} (${tgRes.reason})`
+                : `[Telegram] Pushed selected article ${articleId}: ${r.title} (msg: ${tgRes.messageId})`
+            );
 
             // Also mirror to Discord webhook
             sendDiscordPost({
@@ -254,12 +261,18 @@ export async function mirrorToX(
     });
     if (xRes.ok) {
       await ensureXNotifyTargets(db);
+      // Same rule as Telegram: a suppressed post is recorded as skipped, with its reason.
       await db`
-        INSERT INTO deliveries (target_key, subject_kind, subject_id, dedupe_key, status, sent_at)
-        VALUES (${xRes.targetKey}, 'selected', ${articleId}, ${xDedupe}, 'sent', now())
+        INSERT INTO deliveries (target_key, subject_kind, subject_id, dedupe_key, status, sent_at, response)
+        VALUES (${xRes.targetKey}, 'selected', ${articleId}, ${xDedupe},
+          ${xRes.suppressed ? "skipped" : "sent"}, ${xRes.suppressed ? null : new Date()}, ${xRes.suppressed ? (xRes.reason ?? null) : null})
         ON CONFLICT (target_key, dedupe_key) DO NOTHING
       `;
-      console.log(`[X Post] Pushed selected article ${articleId} to ${xRes.targetKey} (tweet: ${xRes.tweetId})`);
+      console.log(
+        xRes.suppressed
+          ? `[X Post] Suppressed selected article ${articleId} (${xRes.targetKey}): ${xRes.reason}`
+          : `[X Post] Pushed selected article ${articleId} to ${xRes.targetKey} (tweet: ${xRes.tweetId})`
+      );
       return { ok: true, targetKey: xRes.targetKey };
     } else {
       const status = xRes.skipped ? "skipped" : "failed";

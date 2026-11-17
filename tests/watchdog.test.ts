@@ -6,6 +6,9 @@ import { after, beforeEach, test } from "node:test";
 import { closeDb, sql } from "@aihot/backend/db";
 import { checkWorkerHeartbeat } from "@aihot/backend/operations/watch";
 
+// The Feishu transport below is the local stub this file starts: it opens the live gate for itself.
+process.env.NOTIFY_LIVE = "1";
+
 const T = tag();
 const keys = ["heartbeat.worker", "watchdog.worker"];
 const envNames = ["FEISHU_APP_ID", "FEISHU_APP_SECRET", "FEISHU_ALERT_CHAT_ID", "FEISHU_INTERNAL_CHAT_ID", "FEISHU_INTERNAL_ENABLED"];

@@ -1,5 +1,6 @@
 import { readFileSync, existsSync } from "node:fs";
 import { siteUrl } from "../publication/links.ts";
+import { GATE_OFF_REASON, liveSendAllowed, suppressed } from "./live-gate.ts";
 
 let webhookUrl: string | null = null;
 try {
@@ -24,7 +25,10 @@ export interface DiscordPostOptions {
   bypassNightSilence?: boolean;
 }
 
-export async function sendDiscordPost(opts: DiscordPostOptions): Promise<{ ok: boolean; status?: number; error?: string; skipped?: boolean }> {
+export async function sendDiscordPost(opts: DiscordPostOptions): Promise<{ ok: boolean; status?: number; error?: string; skipped?: boolean; suppressed?: boolean; reason?: string }> {
+  // Denied by default, before any business rule: a process without NOTIFY_LIVE=1 never reaches the webhook.
+  if (!liveSendAllowed()) return suppressed("discord", GATE_OFF_REASON);
+
   if (!opts.bypassNightSilence && isNightSilence()) {
     console.log("[Discord] Night silence active (23:00-08:30 Asia/Shanghai); skipping push.");
     return { ok: true, skipped: true, error: "Night silence active (23:00-08:30 Asia/Shanghai)" };

@@ -5,6 +5,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { sql } from "../db.ts";
 import { itemUrl } from "../publication/links.ts";
 import { detectXAuthor, type XAuthorMetadata, type XAuthorResult } from "./x-author.ts";
+import { GATE_OFF_REASON, liveSendAllowed, suppressed } from "./live-gate.ts";
 
 export const X_CREDENTIALS_PATHS = {
   personal: "/home/louis/.keys/x_personal_token.json",
@@ -59,6 +60,7 @@ export interface XPostResult {
   reason?: string;
   error?: string;
   status?: number;
+  suppressed?: boolean;
 }
 
 /**
@@ -246,7 +248,11 @@ export async function postTweetViaBuffer(opts: {
   text: string;
   token: string;
   apiEndpoint?: string;
-}): Promise<{ ok: boolean; tweetId?: string; error?: string; status?: number }> {
+}): Promise<{ ok: boolean; tweetId?: string; error?: string; status?: number; suppressed?: boolean; reason?: string }> {
+  // Every X post function asks the gate first: a test run, an ad-hoc script or a mis-started worker must
+  // not publish on either account.
+  if (!liveSendAllowed()) return suppressed("x", GATE_OFF_REASON);
+
   try {
     const endpoint = opts.apiEndpoint ?? BUFFER_API_URL;
     const res = await fetch(endpoint, {
@@ -392,7 +398,9 @@ export async function postTweetToTwitter(
   text: string,
   credentials: XCredentials,
   apiEndpoint = "https://api.twitter.com/2/tweets"
-): Promise<{ ok: boolean; tweetId?: string; error?: string; status?: number }> {
+): Promise<{ ok: boolean; tweetId?: string; error?: string; status?: number; suppressed?: boolean; reason?: string }> {
+  if (!liveSendAllowed()) return suppressed("x", GATE_OFF_REASON);
+
   try {
     let authHeader: string;
     if (credentials.bearer_token) {
@@ -576,6 +584,7 @@ export async function sendXPost(opts: SendXPostOptions): Promise<XPostResult> {
         targetKey,
         tweetText,
         status: bufferRes.status,
+        ...(bufferRes.suppressed ? { suppressed: true, reason: bufferRes.reason } : {}),
       };
     }
 
