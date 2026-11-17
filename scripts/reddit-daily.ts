@@ -204,9 +204,57 @@ Output strictly valid JSON with two fields:
 }
 
 // 3. Push draft to Super Productivity for manual posting
-export function pushDraftToSuperProductivity(title: string, body: string): { ok: boolean; draftPath: string; error?: string } {
+
+/** What the delivery step reports back: the same shape `agent-push-task` produces (exit status or spawn error). */
+export interface PushTaskResult {
+  ok: boolean;
+  error?: string;
+}
+
+/** The delivery step: hands a task to Super Productivity through the task relay. */
+export type PushTask = (title: string, notes: string, project: string) => PushTaskResult;
+
+export interface PushDraftOptions {
+  /** Directory that receives `draft-<date>.md`. Default: `<cwd>/data/reddit-drafts`. */
+  draftDir?: string;
+  /** Delivery callback. Default: `agent-push-task` through the task relay, unless RELAY_DRY_RUN=1. */
+  pushTask?: PushTask;
+}
+
+/**
+ * The production delivery step. RELAY_DRY_RUN=1 turns it into a no-op that reports success, so a test run
+ * cannot reach the Mac; any other value keeps the real relay call.
+ */
+export function defaultPushTask(title: string, notes: string, project: string): PushTaskResult {
+  if (process.env.RELAY_DRY_RUN === "1") {
+    console.log(`[Reddit Daily] RELAY_DRY_RUN=1: no task sent to Super Productivity (would be "${title}", project "${project}").`);
+    return { ok: true };
+  }
+
+  const res = spawnSync("agent-push-task", [title, notes, project], {
+    encoding: "utf8",
+    env: { ...process.env, PATH: `/home/louis/.local/bin:${process.env.PATH || ""}` },
+  });
+
+  if (res.error) {
+    return { ok: false, error: res.error.message };
+  }
+  if (res.status !== 0) {
+    const errMsg = (res.stderr || res.stdout || "").trim() || `agent-push-task exited with code ${res.status}`;
+    return { ok: false, error: errMsg };
+  }
+
+  return { ok: true };
+}
+
+export function pushDraftToSuperProductivity(
+  title: string,
+  body: string,
+  options: PushDraftOptions = {},
+): { ok: boolean; draftPath: string; error?: string } {
   const todayStr = new Date().toISOString().split("T")[0];
-  const draftDir = resolve(process.cwd(), "data/reddit-drafts");
+  const draftDir = options.draftDir ? resolve(options.draftDir) : resolve(process.cwd(), "data/reddit-drafts");
+  const pushTask = options.pushTask ?? defaultPushTask;
   mkdirSync(draftDir, { recursive: true });
   const draftPath = join(draftDir, `draft-${todayStr}.md`);
 
@@ -219,17 +267,10 @@ export function pushDraftToSuperProductivity(title: string, body: string): { ok:
   console.log(`[Reddit Daily] Saved draft to ${draftPath}`);
   console.log(`[Reddit Daily] Pushing task "${taskTitle}" to Super Productivity (project: Reddit)...`);
 
-  const res = spawnSync("agent-push-task", [taskTitle, taskNotes, "Reddit"], {
-    encoding: "utf8",
-    env: { ...process.env, PATH: `/home/louis/.local/bin:${process.env.PATH || ""}` },
-  });
+  const res = pushTask(taskTitle, taskNotes, "Reddit");
 
-  if (res.error) {
-    return { ok: false, draftPath, error: res.error.message };
-  }
-  if (res.status !== 0) {
-    const errMsg = (res.stderr || res.stdout || "").trim() || `agent-push-task exited with code ${res.status}`;
-    return { ok: false, draftPath, error: errMsg };
+  if (!res.ok) {
+    return { ok: false, draftPath, error: res.error ?? "task delivery failed" };
   }
 
   return { ok: true, draftPath };
