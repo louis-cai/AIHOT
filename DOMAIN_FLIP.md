@@ -1,7 +1,38 @@
 # 域名切换：`radar.everythingisok.top` → `indieradar.cc`
 
-状态（2026-11-17）：代码已就绪并通过测试；**尚未部署**，PM2 未重启，`SITE_URL` 仍是旧域名。
+状态（2026-11-17 06:45 UTC / 14:45 CST）：**已执行完成**。`SITE_URL` 已改为 `https://indieradar.cc`，web 已重建，`indie-radar-web` 与 `indie-radar-api` 均已重启并在新域名上服务；旧域名全部 301 到新域名。验收结果见下面的「执行记录」。
 隧道公网主机名由 Louis 在 Cloudflare 后台添加，不由本仓库的部署脚本处理。
+
+## 执行记录（2026-11-17 06:44–06:45 UTC）
+
+执行顺序与真实结果：
+
+| 步骤 | 命令 | 结果 |
+| --- | --- | --- |
+| 1 | 根 `.env` 第 2 行改为 `SITE_URL=https://indieradar.cc` | 已确认落盘（`grep -n '^SITE_URL=' .env` → `2:SITE_URL=https://indieradar.cc`） |
+| 2 | `npm run build -w @aihot/web` | `✓ built in 817ms`，exit 0 |
+| 3 | `pm2 restart indie-radar-web indie-radar-api` | 两者 `online`；重启计数 web `24 → 25`，api `22 → 23` |
+| 4 | 单元测试 `node --test apps/web/tests/host-redirect.test.ts` | `# pass 5 / # fail 0` |
+
+线上验收（2026-11-17 06:45 UTC，全部经 Cloudflare 隧道）：
+
+| 检查 | 期望 | 实测 |
+| --- | --- | --- |
+| `curl -sI https://indieradar.cc/` | 200 | `HTTP/2 200` |
+| canonical / `og:url` | 都是新域名 | `href="https://indieradar.cc/"`，`content="https://indieradar.cc/"` |
+| `/feed.xml` | 全部新域名，旧域名 0 | 200，50 489 B，`indieradar.cc` 出现 203 次，旧域名 **0** 次，`everythingisok` 0 次 |
+| `/sitemap.xml` | 每个 `<loc>` 在新域名下 | 200，185 784 B，`<loc>` 共 1 341 条，其中 `https://indieradar.cc` 前缀 1 341 条，旧域名 0 次 |
+| `/robots.txt` | Sitemap 指向新域名 | `Sitemap: https://indieradar.cc/sitemap.xml`，旧域名 0 次 |
+| `HEAD https://radar.everythingisok.top/all?page=2&utm_source=flip` | 301 保留 path+query | `301` → `https://indieradar.cc/all?page=2&utm_source=flip` |
+| `HEAD https://radar.everythingisok.top/daily` | 301 | `301` → `https://indieradar.cc/daily` |
+| `curl -sL https://radar.everythingisok.top/daily` | 跟随后 200 在新域名 | `200 https://indieradar.cc/daily` |
+| `HEAD https://www.indieradar.cc/` | 301 到 apex | `301` → `https://indieradar.cc/` |
+| `HEAD https://radar.everythingisok.top/tg?src=flip_old` | 301，不写行 | `301` → `https://indieradar.cc/tg?src=flip_old`；`flip_old` 行数 0 → 0 |
+| `HEAD https://indieradar.cc/tg?src=flip_new` | 302 到 Telegram，正好写 1 行 | `302` → `https://t.me/IndieRadarPro`；`flip_new` 行数 0 → 1（CSV 28 → 29 行） |
+| `pm2 list` | web 与 api 都 online | 两者 `online`，重启计数如上 |
+
+`data/tg_clicks.csv` 新增的那一行：
+`"2026-11-17T06:45:25.477Z","flip_new","","031deea670c23650","curl/8.5.0"`
 
 ## 改了什么
 
@@ -50,6 +81,8 @@ curl -s -o /dev/null -w '%{http_code} %{redirect_url}\n' -H 'Host: radar.everyth
 ```
 
 ## 顺序（隧道就绪之后）
+
+> 2026-11-17 06:45 UTC：第 1–4 步已完成（见「执行记录」）。第 5 步待办：把 `https://indieradar.cc/sitemap.xml` 提交给 Search Console / IndexNow。
 
 1. Louis 在 Cloudflare 后台把 `indieradar.cc` 和 `www.indieradar.cc` 指向隧道（两个都要，`www` 的 301 依赖它有自己的入口）。
 2. 验证新域名已到本站：`curl -sI https://indieradar.cc/` 返回本站的 `200`。
