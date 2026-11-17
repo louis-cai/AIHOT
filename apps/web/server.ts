@@ -28,6 +28,7 @@ import { isApiOwned, resolveRedirect } from "@aihot/contracts/http-policy";
 import { BROWSER_MAX_SECONDS } from "./app/lib/api.server.ts";
 import { proxyToApi } from "./app/lib/api-proxy.server.ts";
 import { logError } from "./app/lib/errors.server.ts";
+import { hostRedirectLocation } from "./app/lib/host-redirect.server.ts";
 import { redirectToTelegram } from "./app/lib/tg-redirect.server.ts";
 
 const PORT = Number(process.env.WEB_PORT || 3000);
@@ -159,6 +160,15 @@ async function handle(req: import("node:http").IncomingMessage, res: import("nod
   const qi = raw.indexOf("?");
   const pathname = qi >= 0 ? raw.slice(0, qi) : raw;
   const search = qi >= 0 ? raw.slice(qi) : "";
+
+  // One hostname serves the site: a request under a hostname the site used to answer to moves to the
+  // canonical host with its path and query, before any route, static file or the click log sees it.
+  // A short max-age keeps the move reversible: a rollback reaches a browser within minutes, not never.
+  const moved = hostRedirectLocation(raw, req.headers.host);
+  if (moved) {
+    res.writeHead(301, { Location: moved, "Cache-Control": "public, max-age=300" });
+    return res.end();
+  }
 
   // The one exit that is measured: log the click, then hand the reader to the channel.
   if (pathname === "/tg" && (req.method === "GET" || req.method === "HEAD")) {
