@@ -20,6 +20,7 @@ import { MediaGallery } from "../features/item/MediaGallery";
 import { QuotedPost } from "../features/item/QuotedPost";
 import { ArticleBody } from "../features/item/ArticleBody";
 import { ActionsSheet, ReaderToolbar, type ActionRow } from "../features/item/ReaderTools";
+import { SubscribeBlock } from "../features/subscribe/SubscribeBlock";
 import { OutlineSheet, scrollToAnchor } from "../components/ui/OutlineSheet";
 import { takePreview } from "../features/item/preview";
 import { IconArrowLeft, IconCopy, IconDownload, IconExternal, IconImage, IconMenu, IconMore, IconShare } from "../components/icons";
@@ -593,6 +594,9 @@ function ItemView({ item }: { item: SiteItemDetail }) {
 
           {isX && item.x!.media.length > 0 && <MediaGallery media={item.x!.media} postUrl={item.links.original} />}
           {isX && item.x!.quoted?.text && <QuotedPost quoted={item.x!.quoted} original={lang === "original"} />}
+
+          {/* The ask, once the reader has finished the body: the source line follows it. */}
+          <SubscribeBlock placement="item_block" className="mt-9" />
 
           <p className="mt-8 text-[13px] text-ink-4">
             来源：

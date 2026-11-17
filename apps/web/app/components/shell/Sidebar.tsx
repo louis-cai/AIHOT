@@ -3,6 +3,7 @@ import { Link, useLocation } from "react-router";
 import { SITE } from "@aihot/site";
 import { Wordmark } from "@aihot/site/brand/Logo.tsx";
 import { useChangelogSeen } from "../../lib/local-state";
+import { tgHref } from "../../lib/tg";
 import { sidebar, sidebarIsActive, type NavItem } from "./nav";
 import { ThemeSwitch } from "./ThemeSwitch";
 import { IconDiscord, IconGithub, IconReddit, IconTelegram } from "../icons";
@@ -64,9 +65,9 @@ export function Sidebar({ changelogVersion }: { changelogVersion: string | null 
             <div className="flex items-center justify-between px-0.5">
               {SITE.community.telegram && (
                 <a
-                  href={SITE.community.telegram}
+                  href={tgHref("footer_icon")}
                   target="_blank"
-                  rel="noopener noreferrer"
+                  rel="noopener"
                   className="flex size-7 items-center justify-center rounded-control text-ink-3 transition-colors hover:bg-bg-sunk hover:text-ink"
                   aria-label="Telegram"
                   title="Telegram"

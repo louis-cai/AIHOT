@@ -127,6 +127,19 @@ export const NAV = {
   hidden: [] as Array<"/hot" | "/topics">,
 };
 
+/**
+ * 订阅块的文案（首页第一屏条目之后、条目正文之后）。只写能核实的事实：频道每天 1 到 4 条，
+ * 条数来自推送的每日上限与冷却时间；不要写涨粉、排名、无广告之类没有依据的话。
+ */
+export const SUBSCRIBE = {
+  /** 标题：一条，说清订阅会收到什么。 */
+  title: "每天 1 到 4 条出海新工具",
+  /** 标题下面的一行：频道名，加一句它的取舍。 */
+  note: "Telegram 频道 @IndieRadarPro · 只发精选",
+  /** 按钮：点下去就是 Telegram。 */
+  button: "在 Telegram 订阅",
+};
+
 /** 条目卡片和详情页上的几处说法和显示。 */
 export const ITEM_COPY = {
   /** 模型写的那句理由叫什么：卡片、详情页、Markdown 导出、给 Agent 的回答和群推送都用它。 */

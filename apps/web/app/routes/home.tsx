@@ -8,6 +8,7 @@ import { inNav } from "../components/shell/nav";
 import type { Screen } from "../components/shell/screens";
 import { Timeline } from "../features/feed/Timeline";
 import { HotTopics } from "../features/feed/HotTopics";
+import { SubscribeBlock } from "../features/subscribe/SubscribeBlock";
 import { ActiveFilters, CategoryTabs, FeedBar, SearchField } from "../features/feed/Filters";
 
 export const handle: Screen = { tab: "featured", name: "精选" };
@@ -49,7 +50,7 @@ export default function Home() {
 
       {data.hot && inNav("/hot") && <HotTopics entries={data.hot} />}
 
-      <Timeline initial={data} filters={data.filters} />
+      <Timeline initial={data} filters={data.filters} subscribe={<SubscribeBlock placement="home_block" />} />
     </div>
   );
 }

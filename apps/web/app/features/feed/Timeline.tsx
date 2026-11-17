@@ -1,7 +1,7 @@
 // The day-grouped feed (精选 home, topics): a time rail with cards on desktop, rows under grey day bars on
 // phones. Keeps its place across back navigation and loads further pages. There is no "new items"
 // prompt: readers refresh for the latest head — on phones also by tapping the tab again.
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useLocation, useNavigation } from "react-router";
 import { Collapse } from "../../components/ui/Presence";
 import type { TimelineCard, TimelineFilters, TimelineResponse } from "@aihot/contracts/site";
@@ -17,6 +17,8 @@ import { filterParams, listPath } from "../../lib/seo";
 import { isReload, readSnapshot, restoreAnchor, saveSnapshot, useSaveOnLeave } from "../../lib/restore";
 
 const AUTO_BATCHES = 3;
+/** Where the home feed's subscribe block sits: after the fifth item, about one screen of cards. */
+const SUBSCRIBE_AFTER = 5;
 
 interface ListState {
   version: 2;
@@ -123,7 +125,25 @@ export function TimelineSlot({ at, children, fresh = false, delay = 0, dataKey }
   );
 }
 
-export function Timeline({ initial, filters }: { initial: TimelineResponse; filters: TimelineFilters }) {
+/**
+ * A slot between two items for the subscribe block. It keeps the timeline's three columns on desktop,
+ * with the rail running through it, so the day still reads as one thread rather than a cut.
+ */
+function SubscribeSlot({ children }: { children: React.ReactNode }) {
+  return (
+    <li className="bleed lg:mx-0 lg:px-0">
+      <div className="grid grid-cols-[minmax(0,1fr)] border-b border-line-soft py-4 last:border-b-0 lg:grid-cols-[64px_22px_minmax(0,1fr)] lg:border-b-0 lg:py-1 lg:pb-4">
+        <span aria-hidden="true" className="hidden lg:block" />
+        <span aria-hidden="true" className="relative hidden lg:block">
+          <span className="absolute inset-y-0 left-[10.5px] w-px bg-line-strong" />
+        </span>
+        <div className="min-w-0">{children}</div>
+      </div>
+    </li>
+  );
+}
+
+export function Timeline({ initial, filters, subscribe }: { initial: TimelineResponse; filters: TimelineFilters; subscribe?: React.ReactNode }) {
   const location = useLocation();
   const navigation = useNavigation();
   const readSet = useReadSet();
@@ -286,21 +306,26 @@ export function Timeline({ initial, filters }: { initial: TimelineResponse; filt
         </div>
       )}
 
-      {days.map(({ day, cards }) => {
+      {days.map(({ day, cards }, dayIndex) => {
         const collapsed = state.collapsed.includes(day);
         const count = state.dayCounts[day] ?? cards.length;
+        // The block follows the first screen of the newest day, and the last item if that day is short.
+        const subscribeAfter = Math.min(SUBSCRIBE_AFTER, cards.length) - 1;
         return (
           <section key={day} aria-label={day} className="lg:mb-1">
             <DayHeader day={day} today={today} count={count} collapsed={collapsed} onToggle={() => toggleDay(day)} />
             <Collapse open={!collapsed}>
                 <ol className="lg:pt-1">
-                  {cards.map((c) => {
+                  {cards.map((c, i) => {
                     const fresh = freshKeys.has(c.key);
                     const delay = fresh ? Math.min(order++, 10) * 40 : 0;
                     return (
-                      <TimelineSlot key={c.key} dataKey={c.key} at={c.anchorAt} fresh={fresh} delay={delay}>
-                        <FeedItem item={c.item} group={c.group} filters={filters} read={readSet.has(c.item.id)} onOpen={markRead} at={c.anchorAt} />
-                      </TimelineSlot>
+                      <Fragment key={c.key}>
+                        <TimelineSlot dataKey={c.key} at={c.anchorAt} fresh={fresh} delay={delay}>
+                          <FeedItem item={c.item} group={c.group} filters={filters} read={readSet.has(c.item.id)} onOpen={markRead} at={c.anchorAt} />
+                        </TimelineSlot>
+                        {subscribe && dayIndex === 0 && i === subscribeAfter && <SubscribeSlot>{subscribe}</SubscribeSlot>}
+                      </Fragment>
                     );
                   })}
                 </ol>

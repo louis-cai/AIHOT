@@ -8,6 +8,8 @@ dist/
 .data/
 data/reddit-drafts/*.md
 !data/reddit-drafts/.gitkeep
+# Telegram click log (GET /tg): one row per visitor, kept on the server, never in the repository history
+data/tg_clicks.csv
 
 # Web production build
 apps/web/build/

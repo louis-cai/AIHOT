@@ -6,6 +6,7 @@ import { ABOUT, POLICY, REPORTS, SITE, subjectAfter } from "@aihot/site";
 import { apiGet, cachedPage } from "../lib/api.server";
 import { pageReuse } from "../lib/page-reuse";
 import { organizationLd, pageMeta } from "../lib/seo";
+import { tgHref } from "../lib/tg";
 import { Kicker } from "../components/ui/Kicker";
 import { buttonClass } from "../components/ui/Controls";
 import {
@@ -150,11 +151,13 @@ function CommunityCard({
   description: string;
   href: string;
 }) {
+  // A first-party /tg link keeps its referer: the click log records which page sent the reader.
+  const rel = href.startsWith("/tg?") ? "noopener" : "noopener noreferrer";
   return (
     <a
       href={href}
       target="_blank"
-      rel="noopener noreferrer"
+      rel={rel}
       className="card group flex flex-col justify-between p-5 transition-all hover:border-accent/40 hover:bg-bg-sunk/50 hover:shadow-card"
     >
       <div>
@@ -329,7 +332,7 @@ export default function AboutPage() {
                 name="Telegram 频道"
                 handle="@IndieRadarPro"
                 description="高信号出海与独立开发情报实时推送，移动端随时掌握全球前沿。"
-                href={SITE.community.telegram}
+                href={tgHref("about_link")}
               />
             )}
             {SITE.community.discord && (

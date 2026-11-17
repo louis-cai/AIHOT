@@ -28,6 +28,7 @@ import { isApiOwned, resolveRedirect } from "@aihot/contracts/http-policy";
 import { BROWSER_MAX_SECONDS } from "./app/lib/api.server.ts";
 import { proxyToApi } from "./app/lib/api-proxy.server.ts";
 import { logError } from "./app/lib/errors.server.ts";
+import { redirectToTelegram } from "./app/lib/tg-redirect.server.ts";
 
 const PORT = Number(process.env.WEB_PORT || 3000);
 const HOST = process.env.WEB_HOST || "127.0.0.1";
@@ -158,6 +159,11 @@ async function handle(req: import("node:http").IncomingMessage, res: import("nod
   const qi = raw.indexOf("?");
   const pathname = qi >= 0 ? raw.slice(0, qi) : raw;
   const search = qi >= 0 ? raw.slice(qi) : "";
+
+  // The one exit that is measured: log the click, then hand the reader to the channel.
+  if (pathname === "/tg" && (req.method === "GET" || req.method === "HEAD")) {
+    return redirectToTelegram(req, res, search, TRUST_PROXY);
+  }
 
   const decision = resolveRedirect(pathname, search);
   if (decision) {

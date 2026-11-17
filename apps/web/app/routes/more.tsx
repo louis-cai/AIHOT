@@ -9,6 +9,7 @@ import type { Screen } from "../components/shell/screens";
 import { edgeTtl } from "../lib/api.server";
 import { webModules } from "../site-modules";
 import { pageMeta } from "../lib/seo";
+import { tgHref } from "../lib/tg";
 import { setFontPreference, useFontPreference, useStarred } from "../lib/local-state";
 import { Select } from "../components/ui/Controls";
 import { ThemeSwitch } from "../components/shell/ThemeSwitch";
@@ -82,12 +83,14 @@ function RowLink({ row, dot = false }: { row: Row; dot?: boolean }) {
 }
 
 function ExternalRow({ href, label, subtitle, icon }: { href: string; label: string; subtitle?: string; icon: ReactNode }) {
+  // A first-party /tg link keeps its referer: the click log records which page sent the reader.
+  const rel = href.startsWith("/tg?") ? "noopener" : "noopener noreferrer";
   return (
     <li>
       <a
         href={href}
         target="_blank"
-        rel="noopener noreferrer"
+        rel={rel}
         className="flex min-h-[52px] items-center gap-3 px-4 text-[16px] font-medium text-ink transition-colors active:bg-bg-sunk lg:hover:bg-bg-sunk"
       >
         <span className="text-ink-3">{icon}</span>
@@ -141,7 +144,7 @@ export default function MorePage() {
           <Group title="关注与社区">
             {SITE.community.telegram && (
               <ExternalRow
-                href={SITE.community.telegram}
+                href={tgHref("more_link")}
                 label="Telegram 频道"
                 subtitle="@IndieRadarPro · 实时情报推送"
                 icon={<IconTelegram size={20} />}
