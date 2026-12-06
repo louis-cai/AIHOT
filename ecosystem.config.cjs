@@ -16,7 +16,7 @@ module.exports = {
       interpreter: "none",
       // Let a paid call in flight finish before the process is killed.
       kill_timeout: 210000,
-      env: { NOTIFY_LIVE: "1" },
+      env: { NOTIFY_LIVE: "0" },
     },
     {
       name: "indie-radar-api",
@@ -24,7 +24,7 @@ module.exports = {
       script: "/usr/bin/bash",
       args: ["-c", "npx tsx apps/api/src/main.ts"],
       interpreter: "none",
-      env: { NOTIFY_LIVE: "1" },
+      env: { NOTIFY_LIVE: "0" },
     },
     {
       name: "indie-radar-web",
