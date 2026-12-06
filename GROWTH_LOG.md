@@ -55,3 +55,34 @@
 - 站内采集/打分/入库不受影响，只有「发到频道」这一步被关闭。
 - **回滚（12-15 必须执行）**：把 `ecosystem.config.cjs` 两处改回 `"1"`，再跑 `pm2 startOrReload ecosystem.config.cjs --update-env`，然后 `pm2 pid` + `/proc/<pid>/environ` 复核为 `1`。
 - 试跑结束后的复盘口径：对比 12-08~12-14 手动 14 条的首日浏览中位，与 12-01~12-07 自动推送的基线（首日浏览中位 44、覆达率 16-20%）比对。
+
+## 2026-12-06 自动发帖架构：两级自动化（NOTIFY_LIVE=0 + 专用脚本 Cron）
+
+**误区纠正**：Louis "肯定是你自动跑呀" — 对，但分两层：
+- 层 1：旧评分管线（NOTIFY_LIVE）已关闭（NOTIFY_LIVE=0），不再按分数自动选题推送。
+- 层 2：新「手动试跑周」14 条定稿内容，由 **两个专用 Cron（no_agent=true）** 在 12-08~12-14 每天 10:00/13:00 精准投递，完全自动化，无人工复制粘贴。
+
+### 脚本与 Cron
+- 脚本：`scripts/manual_week_post.py`（同步复制到 `~/.hermes/scripts/`，实体文件，`chmod +x`）
+- Cron `indie-w1-slot1` (9b669b6d02ef)：`0 10 8-14 12 *` TZ=Asia/Shanghai，repeat=7，no_agent，deliver 到本线程
+- Cron `indie-w1-slot2` (37dcc9f8ec88)：`0 13 8-14 12 *` TZ=Asia/Shanghai，repeat=7，no_agent，deliver 到本线程
+- 恢复 Cron `indie-radar-restore-auto-push` (3e48e3edc7cf)：deliver 已修正为本线程
+
+### 关键机制
+1. **日期窗口**：脚本内嵌 12-08~12-14，窗口外静默退出（空 stdout → cron 不投递），repeat=7 自动过期无垃圾。
+2. **幂等**：state JSON `scripts/manual_week_state.json` 记录 `YYYY-MM-DD#slot{0|1}`，重复触发静默跳过。
+3. **HTML 模式**：Telegram `parse_mode=HTML`，`*标题*`/`*速评*` → `<b>`，下划线（pi_agent_rust 等）在 HTML 下字面显示，不破坏解析。
+4. **Bot Token**：`/home/louis/.keys/telegram_indie_radar_bot_token`（getMe ok，bot=Indie_RadarBot）
+5. **投递确认**：成功输出 `[OK] post#N/14 key=... tg message_id=...` 送达本线程；失败输出 `[FAIL] ...` 送达。
+
+### 回滚/清理（12-15 由恢复 Cron 执行）
+1. `ecosystem.config.cjs` NOTIFY_LIVE: "0" → "1" + `pm2 startOrReload --update-env` + 核验 `/proc/<pid>/environ`
+2. 站点健康 `https://indieradar.cc/` 200
+3. 统计 12-08~12-14 首日浏览中位（age_hours 最接近 24 且 |age-24|<=12，一帖一样本）vs 12-01~12-07 基线，报涨跌
+4. 记录 GROWTH_LOG、git commit
+5. **删除两个发帖 Cron**（9b669b6d02ef, 37dcc9f8ec88）防止后续空转
+
+### 当前状态
+- NOTIFY_LIVE=0 ✓（旧管线关）
+- 两个发帖 Cron 已调度（12-08 首发）✓
+- 14 条内容定稿 `CHANNEL_POSTS_W1_READY.md`（全 Agent 生态/MCP/多 Agent 编排，符合热点 +30% 策略）✓
