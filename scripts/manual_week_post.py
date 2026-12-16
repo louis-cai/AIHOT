@@ -5,15 +5,17 @@ Idempotent: state JSON marks sent (date, slot). Schedule:
 12-08..12-14, slot1 10:00, slot2 13:00 Asia/Shanghai.
 Run by two cron jobs (10:00 and 13:00). Only sends posts whose date == today.
 
-Every post ends with one owned-site footer (/daily + UTM): the curated tools have no article row
-on the site, so /daily is the only honest link and Cloudflare Web Analytics is the only placement
-signal. The footer comes from here, not from the markdown file, so all 14 posts stay consistent.
+Every post ends with one owned-site footer (/daily + UTM) and carries one inline button to the
+same address: the curated tools have no article row on the site, so /daily is the only honest link
+and Cloudflare Web Analytics is the only placement signal. Both come from here, not from the
+markdown file, so all 14 posts stay consistent. The body goes as JSON because reply_markup must
+be an object; as a form field Telegram would read it as a string and reject the request.
 
 Test overrides: INDIE_FAKE_UTC (UTC instant; pair with TZ=UTC to reproduce the host clock),
 INDIE_FAKE_DATE / INDIE_FAKE_HOUR (Asia/Shanghai wall clock), INDIE_STATE, INDIE_TOKEN_FILE,
 INDIE_DRY_RUN.
 """
-import json, subprocess, sys, datetime, pathlib, re, os
+import json, subprocess, sys, datetime, pathlib, re, os, tempfile
 
 BASE = pathlib.Path("/home/louis/candi-tasks/indie-radar")
 MD = BASE / "CHANNEL_POSTS_W1_READY.md"
@@ -24,6 +26,8 @@ TOKEN_FILE = pathlib.Path(
 CHAT = "@IndieRadarPro"
 SITE_URL = (os.environ.get("SITE_URL") or "https://indieradar.cc").rstrip("/")
 FOOTER_MARK = "📖 更多出海情报"
+# Same label as the automatic pipeline's button (packages/backend/src/notify/telegram.ts).
+BUTTON_TEXT = "🌐 完整情报与讨论"
 
 START = datetime.date(2026, 12, 8)
 END = datetime.date(2026, 12, 14)
@@ -51,6 +55,12 @@ def schedule_now():
     return now.replace(hour=int(fake_hour)) if fake_hour else now
 
 
+def owned_site_url(post_num):
+    """The one owned-site address of a post: footer text and inline button both read it here."""
+    campaign = f"w1_c{post_num + 1}"
+    return f"{SITE_URL}/daily?utm_source=telegram&utm_medium=channel&utm_campaign={campaign}"
+
+
 def with_owned_site_footer(body, post_num):
     """One owned-site line per post; an earlier copy is dropped so a re-render stays single."""
     host = SITE_URL.split("://", 1)[-1]
@@ -59,12 +69,12 @@ def with_owned_site_footer(body, post_num):
         for line in body.splitlines()
         if not (line.startswith(FOOTER_MARK) or host in line)
     ]
-    campaign = f"w1_c{post_num + 1}"
-    footer = (
-        f"{FOOTER_MARK}：{SITE_URL}/daily"
-        f"?utm_source=telegram&utm_medium=channel&utm_campaign={campaign}"
-    )
+    footer = f"{FOOTER_MARK}：{owned_site_url(post_num)}"
     return "\n".join(kept).rstrip() + "\n\n" + footer
+
+
+def inline_button(post_num):
+    return {"inline_keyboard": [[{"text": BUTTON_TEXT, "url": owned_site_url(post_num)}]]}
 
 
 now = schedule_now()
@@ -94,19 +104,29 @@ raw = with_owned_site_footer(blocks[post_num], post_num)
 # (underscores in tool names like pi_agent_rust stay literal — safe in HTML)
 html = raw.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
 html = re.sub(r"\*([^*\n]+)\*", r"<b>\1</b>", html)
+reply_markup = inline_button(post_num)
+
 if os.environ.get("INDIE_DRY_RUN"):
     # Before the token read and the send call: a dry run needs neither.
     print(f"[DRY] would send post#{post_num+1}/14 key={key} shanghai={now.isoformat()} slot={slot}")
     print(html)
+    print(f"[DRY] reply_markup={json.dumps(reply_markup, ensure_ascii=False)}")
     sys.exit(0)
 
 token = TOKEN_FILE.read_text().strip()
-r = subprocess.run(
-    ["curl", "-s", "-X", "POST",
-     f"https://api.telegram.org/bot{token}/sendMessage",
-     "-d", f"chat_id={CHAT}", "-d", "parse_mode=HTML",
-     "--data-urlencode", f"text={html}"],
-    capture_output=True, text=True, timeout=30)
+payload = {"chat_id": CHAT, "text": html, "parse_mode": "HTML", "reply_markup": reply_markup}
+# The JSON body holds newlines and unicode, so it travels in a file, not on the command line.
+with tempfile.NamedTemporaryFile("w", prefix="manual_week_post_", suffix=".json", encoding="utf-8", delete=False) as body:
+    json.dump(payload, body, ensure_ascii=False)
+    body_path = body.name
+try:
+    r = subprocess.run(
+        ["curl", "-s", "-X", "POST", "-H", "Content-Type: application/json",
+         "--data-binary", f"@{body_path}",
+         f"https://api.telegram.org/bot{token}/sendMessage"],
+        capture_output=True, text=True, timeout=30)
+finally:
+    pathlib.Path(body_path).unlink(missing_ok=True)
 resp = json.loads(r.stdout)
 if not resp.get("ok"):
     print(f"[FAIL] telegram error: {resp}")

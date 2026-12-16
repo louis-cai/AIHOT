@@ -1,9 +1,10 @@
 // The two W1 curated-post cron jobs fire at 10:00 and 13:00 Asia/Shanghai and must pick different
-// posts, and every rendered post must carry the owned-site footer. The host clock is UTC, so the
-// script reads the schedule's own clock. These tests run the real script in dry-run mode
-// (INDIE_DRY_RUN=1) with a state file and a bot-token path outside the repository: a run that
-// reached the send path would fail on the missing token instead of posting, so a clean dry run also
-// proves no request to api.telegram.org was attempted.
+// posts, and every rendered post must carry the owned-site footer and one inline button to the same
+// address. The host clock is UTC, so the script reads the schedule's own clock. These tests run the
+// real script in dry-run mode (INDIE_DRY_RUN=1) with a state file and a bot-token path outside the
+// repository: a run that reached the send path would fail on the missing token instead of posting,
+// and a curl recorder sits first on PATH, so a clean dry run proves no request to api.telegram.org
+// was attempted.
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync, statSync, writeFileSync, existsSync } from "node:fs";
@@ -17,6 +18,19 @@ const LIVE_STATE = path.join(ROOT, "scripts/manual_week_state.json");
 const PYTHON = process.env.INDIE_TEST_PYTHON ?? "python3";
 const MISSING_TOKEN = path.join(tmpdir(), "w1post-token-that-does-not-exist");
 const SITE_URL = "https://indieradar.cc";
+const BUTTON_TEXT = "🌐 完整情报与讨论";
+const MARKUP_PREFIX = "[DRY] reply_markup=";
+
+// A curl that only records being called. It sits first on PATH for every run below, so a run that
+// reached the send call fails the test even on a machine that holds the real bot token.
+const CURL_DIR = mkdtempSync(path.join(tmpdir(), "w1post-curl-"));
+const CURL_TRACE = path.join(CURL_DIR, "curl-was-called");
+writeFileSync(
+  path.join(CURL_DIR, "curl"),
+  `#!/bin/sh\ntouch "${CURL_TRACE}"\necho '{}'\nexit 99\n`,
+  { mode: 0o755 },
+);
+process.on("exit", () => rmSync(CURL_DIR, { recursive: true, force: true }));
 const DATES = [
   "2026-12-08",
   "2026-12-09",
@@ -30,6 +44,8 @@ const DATES = [
 const HOURS = [10, 13];
 
 type Run = { status: number | null; stdout: string; stderr: string };
+
+type Button = { text: string; url: string };
 
 type Chosen = { index: number; date: string; slot: number };
 
@@ -46,6 +62,7 @@ function env(extra: Record<string, string>): Record<string, string> {
   return {
     ...clean,
     TZ: "UTC",
+    PATH: `${CURL_DIR}${path.delimiter}${clean.PATH ?? ""}`,
     INDIE_DRY_RUN: "1",
     INDIE_TOKEN_FILE: MISSING_TOKEN,
     ...extra,
@@ -63,6 +80,10 @@ function run(extra: Record<string, string>, state?: unknown): Run {
       timeout: 60_000,
     });
     assert.equal(r.error, undefined, `could not run ${PYTHON}: ${String(r.error)}`);
+    assert.ok(
+      !existsSync(CURL_TRACE),
+      `the script called curl, so it reached the send path: stdout=${JSON.stringify(r.stdout.slice(0, 200))} stderr=${JSON.stringify(r.stderr.slice(0, 300))}`,
+    );
     return { status: r.status, stdout: r.stdout, stderr: r.stderr };
   } finally {
     rmSync(dir, { recursive: true, force: true });
@@ -88,6 +109,25 @@ function urlHosts(text: string): string[] {
   // Telegram HTML mode escapes the "&" separators; decode before parsing the URL.
   const decoded = text.replace(/&amp;/g, "&");
   return [...decoded.matchAll(/https?:\/\/[^\s<>]+/g)].map((m) => new URL(m[0]).host);
+}
+
+// The one inline button the dry run would attach, read from its own [DRY] line, never by matching
+// URLs in the body: the body is HTML and the button is JSON.
+function inlineButton(result: Run, context: string): Button {
+  const lines = result.stdout.split("\n").filter((line) => line.startsWith(MARKUP_PREFIX));
+  assert.equal(lines.length, 1, `${context}: expected exactly one "${MARKUP_PREFIX}" line, found ${lines.length}`);
+  const markup = JSON.parse(lines[0].slice(MARKUP_PREFIX.length)) as { inline_keyboard: Button[][] };
+  assert.equal(markup.inline_keyboard.length, 1, `${context}: exactly one button row, got ${markup.inline_keyboard.length}`);
+  assert.equal(markup.inline_keyboard[0].length, 1, `${context}: exactly one button in the row, got ${markup.inline_keyboard[0].length}`);
+  return markup.inline_keyboard[0][0];
+}
+
+// The footer URL as Telegram renders it: HTML mode escapes the "&" separators in the body.
+function footerUrl(result: Run): string {
+  const line = footerLine(result.stdout).replace(/&amp;/g, "&");
+  const match = /https?:\/\/[^\s]+/.exec(line);
+  assert.ok(match, `the footer line carries no URL: ${line}`);
+  return match[0];
 }
 
 test("every (date, hour) cell maps to posts 1..14 with no duplicate", () => {
@@ -212,4 +252,136 @@ test("the live state file is untouched by this test file", () => {
   run({ INDIE_FAKE_DATE: "2026-12-13", INDIE_FAKE_HOUR: "10" });
   const after = existsSync(LIVE_STATE) ? `${statSync(LIVE_STATE).mtimeMs}:${readFileSync(LIVE_STATE, "utf8")}` : "absent";
   assert.equal(after, before, "tests must write state only to their own temporary file");
+});
+
+test("every rendered post attaches exactly one inline button to the footer's own address", () => {
+  // The automatic pipeline puts a "🌐 完整情报与讨论" button under each post; the curated tools
+  // have no /items/<id> page, so the button must open the same tracked /daily address as the footer.
+  for (const date of DATES) {
+    for (const hour of HOURS) {
+      const context = `${date} ${hour}`;
+      const result = run({ INDIE_FAKE_DATE: date, INDIE_FAKE_HOUR: String(hour) });
+      assert.equal(result.status, 0, `${context}: exit ${result.status}: ${result.stderr}`);
+      const c = chosen(result, context);
+      const button = inlineButton(result, context);
+
+      const labels = result.stdout.split(BUTTON_TEXT).length - 1;
+      assert.equal(labels, 1, `${context}: the button label must appear exactly once, found ${labels}`);
+
+      assert.equal(button.text, BUTTON_TEXT, `${context}: the label must match the automatic pipeline's button`);
+      assert.equal(button.url, footerUrl(result), `${context}: the button URL must equal the footer URL`);
+      assert.ok(button.url.startsWith("https://indieradar.cc/daily?"), `${context}: the button must open the owned /daily page, got ${button.url}`);
+      assert.equal(new URL(button.url).searchParams.get("utm_campaign"), `w1_c${c.index}`, `${context}: the button must carry the post's own campaign id`);
+      assert.ok(!button.url.includes("/items/"), `${context}: curated tools have no /items/<id> page`);
+      assert.ok(!button.url.includes("&amp;"), `${context}: the button URL is JSON, so no HTML escaping may leak into it`);
+    }
+  }
+});
+
+test("SITE_URL drives the inline button host, and the footer follows the same address", () => {
+  const result = run({ INDIE_FAKE_DATE: "2026-12-13", INDIE_FAKE_HOUR: "10", SITE_URL: "https://radar.example/" });
+  assert.equal(result.status, 0, `exit ${result.status}: ${result.stderr}`);
+  const button = inlineButton(result, "SITE_URL override");
+  const url = new URL(button.url);
+  assert.equal(url.protocol, "https:");
+  assert.equal(url.host, "radar.example", `the button must follow SITE_URL, got ${button.url}`);
+  assert.equal(url.pathname, "/daily");
+  assert.equal(url.searchParams.get("utm_campaign"), "w1_c11");
+  assert.equal(button.url, footerUrl(result), "the button must lead where the footer leads");
+  assert.ok(!result.stdout.includes("indieradar.cc"), "SITE_URL must replace the default host everywhere, the button included");
+  assert.ok(!button.url.includes("radar.example//daily"), "trailing slashes must be trimmed before the path");
+});
+
+test("the curl recorder on PATH is live, so a run that reached the send call could not pass silently", () => {
+  // Guards the guard: a recorder that never fires would turn the no-network proof into a rubber stamp.
+  rmSync(CURL_TRACE, { force: true });
+  const probe = spawnSync(PYTHON, ["-c", "import subprocess, sys; sys.exit(subprocess.run(['curl', '--version']).returncode)"], {
+    env: env({}),
+    encoding: "utf8",
+    timeout: 60_000,
+  });
+  assert.equal(probe.error, undefined, `could not run ${PYTHON}: ${String(probe.error)}`);
+  assert.equal(probe.status, 99, `the recorder must answer in place of curl, got exit ${probe.status}: ${probe.stderr}`);
+  assert.ok(existsSync(CURL_TRACE), "the recorder must leave a trace when curl is called");
+  rmSync(CURL_TRACE, { force: true });
+});
+
+test("the send path posts application/json via --data-binary @tempfile with reply_markup and removes the tempfile", () => {
+  // Intercepts curl via a local shim so no request ever leaves the host, while verifying the real
+  // JSON payload, Content-Type header, --data-binary @<tempfile> transport, and tempfile cleanup.
+  const dir = mkdtempSync(path.join(tmpdir(), "w1post-send-"));
+  const captureFile = path.join(dir, "captured.json");
+  const stateFile = path.join(dir, "state.json");
+  const tokenFile = path.join(dir, "token");
+  const fakeCurl = path.join(dir, "curl");
+  writeFileSync(tokenFile, "fake-bot-token\n", "utf8");
+  writeFileSync(
+    fakeCurl,
+    [
+      "#!/usr/bin/env python3",
+      "import json, pathlib, sys",
+      "argv = sys.argv[1:]",
+      "data_path = None",
+      "for i, arg in enumerate(argv):",
+      "    if arg == '--data-binary' and i + 1 < len(argv) and argv[i + 1].startswith('@'):",
+      "        data_path = argv[i + 1][1:]",
+      "body = pathlib.Path(data_path).read_text(encoding='utf-8') if data_path else None",
+      `pathlib.Path(${JSON.stringify(captureFile)}).write_text(json.dumps({'argv': argv, 'data_path': data_path, 'body': body}, ensure_ascii=False), encoding='utf-8')`,
+      "print(json.dumps({'ok': True, 'result': {'message_id': 4242}}))",
+    ].join("\n") + "\n",
+    { mode: 0o755 },
+  );
+
+  try {
+    const sendEnv = env({
+      INDIE_DRY_RUN: "",
+      INDIE_STATE: stateFile,
+      INDIE_TOKEN_FILE: tokenFile,
+      INDIE_FAKE_DATE: "2026-12-13",
+      INDIE_FAKE_HOUR: "10",
+    });
+    sendEnv.PATH = `${dir}${path.delimiter}${sendEnv.PATH}`;
+
+    const r = spawnSync(PYTHON, [SCRIPT], {
+      env: sendEnv,
+      encoding: "utf8",
+      timeout: 60_000,
+    });
+    assert.equal(r.error, undefined, `could not run ${PYTHON}: ${String(r.error)}`);
+    assert.equal(r.status, 0, `send path exit ${r.status}: stdout=${r.stdout} stderr=${r.stderr}`);
+    assert.ok(r.stdout.includes("[OK] 2026-12-13#slot0 post#11/14 sent, tg message_id=4242"), `unexpected stdout: ${r.stdout}`);
+
+    const captured = JSON.parse(readFileSync(captureFile, "utf8")) as {
+      argv: string[];
+      data_path: string | null;
+      body: string | null;
+    };
+    assert.ok(captured.argv.includes("Content-Type: application/json"), `expected Content-Type: application/json header in argv=${JSON.stringify(captured.argv)}`);
+    assert.ok(captured.data_path, `expected --data-binary @<tempfile> in argv=${JSON.stringify(captured.argv)}`);
+    assert.ok(!existsSync(captured.data_path), `tempfile ${captured.data_path} must be removed after curl finishes`);
+    assert.ok(captured.body, "captured --data-binary payload must not be empty");
+    assert.ok(
+      !captured.argv.some((a) => a.includes(BUTTON_TEXT)),
+      "JSON payload must be passed via tempfile, not on the curl command line",
+    );
+
+    const payload = JSON.parse(captured.body) as {
+      chat_id: string;
+      parse_mode: string;
+      text: string;
+      reply_markup: { inline_keyboard: Button[][] };
+    };
+    const expectedUrl = `${SITE_URL}/daily?utm_source=telegram&utm_medium=channel&utm_campaign=w1_c11`;
+    assert.equal(payload.chat_id, "@IndieRadarPro");
+    assert.equal(payload.parse_mode, "HTML");
+    assert.ok(payload.text.includes(`📖 更多出海情报：${expectedUrl.replace(/&/g, "&amp;")}`));
+    assert.deepEqual(payload.reply_markup, {
+      inline_keyboard: [[{ text: BUTTON_TEXT, url: expectedUrl }]],
+    });
+
+    const state = JSON.parse(readFileSync(stateFile, "utf8")) as { sent: string[] };
+    assert.deepEqual(state.sent, ["2026-12-13#slot0"]);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });
